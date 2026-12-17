@@ -1,0 +1,1 @@
+{"name":"ronin","private":true,"scripts":{"web":"esbuild web/src/main.js --bundle --minify --format=iife --outfile=web/dist/ronin.js"},"dependencies":{"three":"0.161.0"},"devDependencies":{"esbuild":"*"}}

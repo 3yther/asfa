@@ -1,0 +1,12 @@
+build/
+node_modules/
+characters/
+.DS_Store
+*.tgz
+
+# shelved character experiments and their test pages
+web/dist/chars_all/
+web/dist/animtest.*
+web/dist/vrmtest.*
+web/dist/sheet.*
+web/dist/t3.*
