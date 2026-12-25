@@ -15,7 +15,7 @@ import database as db
 PAGES = {"command": "/", "home": "/", "gym": "/gym", "training": "/gym", "workout": "/gym",
          "fuel": "/nutrition", "food": "/nutrition", "nutrition": "/nutrition",
          "scout": "/scout/roles", "roles": "/scout/roles", "apprenticeships": "/scout/roles",
-         "scents": "/fragrances", "fragrances": "/fragrances", "interview": "/interview",
+         "scents": "/fragrances", "fragrances": "/fragrances",
          "agents": "/agents", "approvals": "/approvals", "system": "/system",
          "mission control": "/mission-control", "portfolio": "/portfolio", "plan": "/gym/plan"}
 EXAMPLES = "Try “500ml water”, “8000 steps”, “slept 7.5h 4/5”, “weight 77.2” or “barbell bench 60kg 3x8”."

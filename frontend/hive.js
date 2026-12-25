@@ -12,35 +12,37 @@ const canvas = $('#hive');
 const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 gl.setClearColor(0x05080d, 1);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 1, .1, 80), mind = new THREE.Group(); scene.add(mind);
-const U = { uT: { value: 0 }, uIn: { value: still ? 1 : 0 }, uPx: { value: 1 }, uFocus: { value: -1 }, uDim: { value: 0 }, uRing: { value: new THREE.Vector4(0, 0, 0, -99) }, uHot: { value: -1 } };
+const U = { uT: { value: 0 }, uIn: { value: still ? 1 : 0 }, uPx: { value: 1 }, uFocus: { value: -1 }, uDim: { value: 0 }, uRing: { value: new THREE.Vector4(0, 0, 0, -99) }, uHot: { value: -1 }, uBuzz: { value: 0 }, uAsp: { value: 1 } };
 
 // Everything flies in from the dark and settles, then breathes. `area` is -1 for the core.
-const MOVE = `uniform float uT,uIn,uPx,uFocus,uDim,uHot; uniform vec4 uRing; attribute vec3 from; attribute float area,seed;
+const MOVE = `uniform float uT,uIn,uPx,uFocus,uDim,uHot; uniform vec4 uRing; attribute vec3 from; attribute float area,seed,fire;
   vec3 place(vec3 p,vec3 f,float s,float a){ float k=clamp(uIn*1.7-s*.7,0.,1.); k=1.-pow(1.-k,4.);
     vec3 w=vec3(sin(uT*.42+s*31.),cos(uT*.37+s*47.),sin(uT*.33+s*23.))*(a<0.?.035:.05); return mix(f,p+w,k); }
   float ring(vec3 p){ float d=length(p-uRing.xyz),r=(uT-uRing.w)*3.4; return exp(-pow((d-r)*2.6,2.))*exp(-(uT-uRing.w)*.7)*step(0.,uT-uRing.w); }
+  // a nerve firing: a hard flash, a quick fall, and a faint afterglow
+  float zap(){ float d=uT-fire; return step(0.,d)*(exp(-d*11.)+.28*exp(-d*2.6)); }
   float lit(float a){ return mix(1.,(a==uFocus)?1.25:(a<0.?.3:.12),uDim); }`;
 const add = { transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending };
 const dotMat = new THREE.ShaderMaterial({ ...add, uniforms: U,
   vertexShader: MOVE + `attribute vec3 color; attribute float size,idx; varying vec3 vC; varying float vA,vS;
-    void main(){ vec3 p=place(position,from,seed,area); float g=ring(p),h=step(abs(idx-uHot),.5); vC=mix(color,vec3(1.,.93,.8),clamp(g*.8+h,0.,1.));
+    void main(){ vec3 p=place(position,from,seed,area); float g=ring(p),h=step(abs(idx-uHot),.5),z=zap(); vC=mix(color,vec3(1.,.93,.8),clamp(g*.8+h,0.,1.)); vC=mix(vC,vec3(.72,.93,1.),clamp(z*1.3,0.,1.));
       float tw=.72+.28*sin(uT*(.8+seed*2.2)+seed*60.); vec4 m=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m;
-      float s=size*(1.+g*1.5+h*1.2); vS=s; gl_PointSize=min(120.,s*uPx*58./-m.z); vA=(tw+g*1.4+h)*lit(area)*smoothstep(0.,.25,uIn)*smoothstep(-26.,-9.,m.z); }`,
+      float s=size*(1.+g*1.5+h*1.2)+z*(area<0.?2.5:3.8); vS=s; gl_PointSize=min(120.,s*uPx*58./-m.z); vA=(tw+g*1.4+h+z*1.9)*lit(area)*smoothstep(0.,.25,uIn)*smoothstep(-26.,-9.,m.z); }`,
   fragmentShader: `varying vec3 vC; varying float vA,vS; void main(){ vec2 p=gl_PointCoord*2.-1.; float r=dot(p,p); if(r>1.)discard;
       float core=exp(-r*20.),halo=exp(-r*4.)*(1.-r); gl_FragColor=vec4(vC*(core*2.2+halo*.55),vA); }` });
 const lineMat = new THREE.ShaderMaterial({ ...add, uniforms: U,
-  vertexShader: MOVE + `attribute vec3 color; attribute float a,t,lane; varying vec3 vC; varying float vA,vT,vL,vR;
-    void main(){ vec3 p=place(position,from,seed,area); vR=ring(p); vC=color; vT=t; vL=lane; vec4 m=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m;
+  vertexShader: MOVE + `attribute vec3 color; attribute float a,t,lane; varying vec3 vC; varying float vA,vT,vL,vR,vZ;
+    void main(){ vec3 p=place(position,from,seed,area); vR=ring(p); vZ=zap(); vC=color; vT=t; vL=lane; vec4 m=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m;
       vA=a*lit(area)*smoothstep(.55,1.,uIn)*smoothstep(-26.,-9.,m.z); }`,
   // lane<0: a plain thread. lane>=0: a nerve, with sparks running along it.
-  fragmentShader: `uniform float uT; varying vec3 vC; varying float vA,vT,vL,vR; void main(){ float s=0.; vec3 c=vC;
+  fragmentShader: `uniform float uT; varying vec3 vC; varying float vA,vT,vL,vR,vZ; void main(){ float s=0.; vec3 c=vC;
       if(vL>=0.){ float f=fract(uT*(.16+.05*fract(vL*3.7))+fract(vL*.618)),d=vT-f; s=exp(-d*d*(d<0.?900.:6000.))*7.; c=mix(c,vec3(1.,.95,.85),clamp(s*.2,0.,1.)); }
-      gl_FragColor=vec4(c*(1.+s+vR*7.),vA); }` });
+      c=mix(c,vec3(.7,.93,1.),clamp(vZ*1.5,0.,1.)); gl_FragColor=vec4(c*(1.+s+vR*7.+vZ*9.),vA); }` });
 
 function cloud(list) {
   const g = new THREE.BufferGeometry(), f = (k, n, fn) => g.setAttribute(k, new THREE.Float32BufferAttribute(list.flatMap(fn), n));
   f('position', 3, o => o.p.toArray()); f('from', 3, o => o.f.toArray()); f('color', 3, o => o.c.toArray()); f('size', 1, o => [o.s]);
-  f('seed', 1, o => [o.k]); f('area', 1, o => [o.a]); f('idx', 1, o => [o.i ?? -9]);
+  f('seed', 1, o => [o.k]); f('area', 1, o => [o.a]); f('idx', 1, o => [o.i ?? -9]); f('fire', 1, () => [-99]);
   const m = new THREE.Points(g, dotMat); m.frustumCulled = false; return m;
 }
 function threads(list) { // each: {pts:[{p,f,k}], c, a, area, lane}
@@ -48,12 +50,13 @@ function threads(list) { // each: {pts:[{p,f,k}], c, a, area, lane}
   for (const o of list) for (let i = 0; i < o.pts.length - 1; i++) for (const j of [i, i + 1]) { const q = o.pts[j];
     P.push(...q.p.toArray()); F.push(...q.f.toArray()); K.push(q.k); CC.push(...o.c.toArray()); A.push(o.a); T.push(j / (o.pts.length - 1)); L.push(o.lane ?? -1); R.push(o.area); }
   const g = new THREE.BufferGeometry(), s = (k, v, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(v, n));
-  s('position', P, 3); s('from', F, 3); s('seed', K, 1); s('color', CC, 3); s('a', A, 1); s('t', T, 1); s('lane', L, 1); s('area', R, 1);
+  s('position', P, 3); s('from', F, 3); s('seed', K, 1); s('color', CC, 3); s('a', A, 1); s('t', T, 1); s('lane', L, 1); s('area', R, 1); s('fire', K.map(() => -99), 1);
   const m = new THREE.LineSegments(g, lineMat); m.frustumCulled = false; return m;
 }
 const far = () => ball().normalize().multiplyScalar(9 + rnd() * 9);
 
 // ── the core: two folded lobes, wired to their neighbours ──
+let web = null;
 function core() {
   const N = 2100, pts = [], cell = new Map(), G = .25, key = v => [v.x, v.y, v.z].map(q => Math.floor(q / G)).join();
   while (pts.length < N) {
@@ -65,14 +68,14 @@ function core() {
     if (rnd() < .03) { o.s = 2.1; o.c = PAPER.clone(); }
     pts.push(o); const k = key(p); (cell.get(k) || cell.set(k, []).get(k)).push(o);
   }
-  const L = [];
+  const L = []; pts.forEach((o, i) => { o.n = i; o.near = []; });
   for (const o of pts) { const [x, y, z] = key(o.p).split(',').map(Number), near = [];
     for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) for (const q of cell.get([x + i, y + j, z + k].join()) || []) { const d = q.p.distanceTo(o.p); if (q !== o && d < G) near.push([d, q]); }
-    near.sort((a, b) => a[0] - b[0]).slice(0, 4).forEach(([, q]) => { if (q.k > o.k || rnd() < .4) L.push({ pts: [o, q], c: ICE, a: .15, area: -1, lane: rnd() < .06 ? rnd() * 90 : -1 }); }); }
-  return [cloud(pts), threads(L)];
+    near.sort((a, b) => a[0] - b[0]).slice(0, 4).forEach(([, q]) => { if (q.k > o.k || rnd() < .4) { o.near.push([q, L.length]); q.near.push([o, L.length]); L.push({ pts: [o, q], c: ICE, a: .15, area: -1, lane: rnd() < .06 ? rnd() * 90 : -1 }); } }); }
+  const out = [cloud(pts), threads(L)]; web = { pts, dots: out[0].geometry.attributes.fire, wires: out[1].geometry.attributes.fire }; return out;
 }
 const glow = (() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 7.4), new THREE.ShaderMaterial({ ...add, uniforms: U, vertexShader: 'varying vec2 v; void main(){ v=uv*2.-1.; vec4 m=modelViewMatrix*vec4(0.,0.,0.,1.); m.xy+=position.xy; gl_Position=projectionMatrix*m; }',
-  fragmentShader: 'uniform float uT,uIn,uDim; uniform vec4 uRing; varying vec2 v; void main(){ float r=length(v),b=exp(-(uT-uRing.w)*1.4)*step(0.,uT-uRing.w); vec3 c=mix(vec3(.10,.34,.44),vec3(.42,.30,.16),exp(-r*r*14.)); gl_FragColor=vec4(c,(exp(-r*r*5.5)*(.62+.07*sin(uT*.9))+b*.25*exp(-r*r*8.))*smoothstep(1.,.7,r)*uIn*(1.-uDim*.75)); }' })); m.frustumCulled = false; m.renderOrder = -1; return m; })();
+  fragmentShader: 'uniform float uT,uIn,uDim,uBuzz; uniform vec4 uRing; varying vec2 v; void main(){ float r=length(v),b=exp(-(uT-uRing.w)*1.4)*step(0.,uT-uRing.w); vec3 c=mix(vec3(.10,.34,.44),vec3(.42,.30,.16),exp(-r*r*14.)); gl_FragColor=vec4(c,(exp(-r*r*5.5)*(.62+.07*sin(uT*.9)+uBuzz*.3)+b*.25*exp(-r*r*8.))*smoothstep(1.,.7,r)*uIn*(1.-uDim*.75)); }' })); m.frustumCulled = false; m.renderOrder = -1; return m; })();
 // two broken rings of instrument marks, the one nod to a cockpit
 function dial(r, tilt, gap, n) { const v = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; if (Math.sin(a * 2 + gap) > .72) continue; const l = i % 10 ? .035 : .1; v.push(Math.cos(a) * r, Math.sin(a) * r, 0, Math.cos(a) * (r + l), Math.sin(a) * (r + l), 0); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ ...add, color: 0x8fdcf0, opacity: 0 })); m.rotation.set(...tilt); return m; }
@@ -96,9 +99,39 @@ function build(data) {
     for (let b = 0; b < 3; b++) { const e = hub.clone().normalize().multiplyScalar(1.25).add(ball().multiplyScalar(.35)), mid = hub.clone().lerp(e, .5).add(ball().multiplyScalar(.62)), cv = new THREE.QuadraticBezierCurve3(hub, mid, e), f = far();
       L.push({ pts: cv.getPoints(26).map((p, j) => ({ p, f: f.clone().lerp(H.f, 1 - j / 26), k: H.k })), c: a.nodes.some(o => o.fresh) ? GOLD : ICE, a: .3, area: h, lane: h * 7.3 + b * 2.9 }); }
   });
-  live.add(threads(L), cloud(P)); labels();
+  const w = threads(L), c = cloud(P); live.add(w, c); live.fire = c.geometry.attributes.fire; live.dots = P; labels();
 }
 function ripple(key) { const h = hubs.find(q => q.key === key); U.uRing.value.set(...(h ? h.p.toArray() : [0, 0, 0]), U.uT.value); }
+
+// ── electricity ──
+// An impulse starts at one cell and spreads along the real wiring, a few forks at each step, until it runs out.
+function impulse(from, reach) { const t0 = U.uT.value, seen = new Set([from]); let edge = [[from, 0]]; web.dots.array[from.n] = t0;
+  for (let d = 0; d < reach && edge.length; d++) { const next = []; for (const [o, t] of edge) { let forks = 0; for (const [q, w] of [...o.near].sort(() => Math.random() - .5)) { if (seen.has(q) || forks >= (Math.random() < .42 ? 2 : 1)) continue; seen.add(q); forks++; const at = t + .018 + Math.random() * .03; web.dots.array[q.n] = t0 + at; web.wires.array[w * 2] = t0 + t; web.wires.array[w * 2 + 1] = t0 + at; next.push([q, at]); } } edge = next.slice(0, 26); }
+  web.dots.needsUpdate = web.wires.needsUpdate = true; }
+// Lightning: a crooked ribbon that redraws itself as it burns.
+const SEG = 26, MAX = 14, bolts = Array.from({ length: MAX }, () => null), boltGeo = new THREE.BufferGeometry(), bA = {}; { const n = MAX * SEG * 4, ix = []; for (const [k, z] of [['position', 3], ['other', 3], ['side', 2], ['heat', 1]]) boltGeo.setAttribute(k, bA[k] = new THREE.BufferAttribute(new Float32Array(n * z), z)); for (let i = 0; i < MAX * SEG; i++) { const a = i * 4; ix.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } boltGeo.setIndex(ix); }
+const boltMesh = new THREE.Mesh(boltGeo, new THREE.ShaderMaterial({ ...add, side: THREE.DoubleSide, uniforms: U,
+  vertexShader: 'uniform float uAsp,uDim; attribute vec3 other; attribute vec2 side; attribute float heat; varying float vS,vH; void main(){ vec4 a=projectionMatrix*modelViewMatrix*vec4(position,1.),b=projectionMatrix*modelViewMatrix*vec4(other,1.); vec2 d=(b.xy/b.w-a.xy/a.w)*vec2(uAsp,1.)*side.y; d/=max(length(d),1e-5); a.xy+=vec2(-d.y/uAsp,d.x)*side.x*(.011+.010*heat)*a.w; vS=side.x; vH=heat*(1.-uDim*.8); gl_Position=a; }',
+  fragmentShader: 'varying float vS,vH; void main(){ float r=abs(vS); gl_FragColor=vec4(mix(vec3(.30,.72,1.),vec3(.95,.99,1.),exp(-r*r*60.)),(exp(-r*r*90.)*1.25+exp(-r*r*9.)*.26)*vH); }' })); boltMesh.frustumCulled = false; boltMesh.renderOrder = 5;
+const tmp = new THREE.Vector3();
+function crooked(b) { const n = b.path.length - 1, off = new Float32Array(n + 1), wob = (a, z, k) => { if (z - a < 2) return; const m = (a + z) >> 1; b.jag[m] = b.jag[a].clone().add(b.jag[z]).multiplyScalar(.5).add(tmp.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(k)); wob(a, m, k * .56); wob(m, z, k * .56); }; b.jag = []; b.jag[0] = b.jag[n] = new THREE.Vector3(); wob(0, n, b.rough); b.jag = b.path.map((p, i) => p.clone().add(b.jag[i] || new THREE.Vector3())); }
+function bolt(path, life, rough, power = 1) { const i = bolts.findIndex(b => !b); if (i < 0) return; const b = { path, life, rough, power, t: 0, re: 0 }; crooked(b); bolts[i] = b; }
+const line = (n, fn) => Array.from({ length: n + 1 }, (_, i) => fn(i / n));
+function arc(a, b, life, power) { const la = a.length(), lb = b.length(), da = a.clone().normalize(), db = b.clone().normalize(), path = line(SEG, k => da.clone().lerp(db, k).normalize().multiplyScalar((la + (lb - la) * k) * (1.03 + .13 * Math.sin(k * Math.PI)))); bolt(path, life, a.distanceTo(b) * .2, power);
+  if (Math.random() < .7) { const s = path[6 + Math.random() * 12 | 0], e = s.clone().multiplyScalar(1.05).add(ball().multiplyScalar(.6)); bolt(line(SEG, k => s.clone().lerp(e, k)), life * .7, .12, power * .55); } }
+const near = (p, lo, hi) => { for (let i = 0; i < 60; i++) { const q = web.pts[Math.random() * web.pts.length | 0], d = q.p.distanceTo(p); if (d > lo && d < hi && q.p.length() > 1.15) return q; } return web.pts[0]; };
+function strike(big) { const a = near(new THREE.Vector3(), 1.15, 2.2), b = near(a.p, big ? .9 : .4, big ? 2.1 : 1.1); arc(a.p, b.p, .16 + Math.random() * (big ? .3 : .16), big ? 1 : .8); impulse(a, big ? 15 : 9); impulse(b, big ? 18 : 10); buzz = Math.min(1, buzz + (big ? .5 : .16)); }
+// Now and then a thought leaves the core for one of your areas, and that area answers.
+function reach(h, back) { const H = hubs[h]; if (!H || !live.fire) return; const a = near(H.p, 0, H.p.length() - .55), ends = back ? [H.p, a.p] : [a.p, H.p], bow = ball().multiplyScalar(.5), mid = ends[0].clone().lerp(ends[1], .5).add(bow), c = new THREE.QuadraticBezierCurve3(ends[0], mid, ends[1]); bolt(c.getPoints(SEG), .3 + Math.random() * .16, .34, .9); impulse(a, back ? 20 : 8);
+  const t = U.uT.value; live.dots.forEach((o, i) => { if (o.a === h) live.fire.array[i] = t + (back ? 0 : .07) + o.p.distanceTo(H.p) * .22 + Math.random() * .05; }); live.fire.needsUpdate = true; buzz = Math.min(1, buzz + .3); }
+let buzz = 0, wait = 1.2, storm = 9, left = 0;
+function electric(dt) { if (still || U.uIn.value < .95) return; wait -= dt; storm -= dt;
+  if (storm < 0) { left = 7 + Math.random() * 8 | 0; storm = 8 + Math.random() * 13; }
+  if (wait < 0) { const r = Math.random(); if (left > 0) { left--; strike(r < .45); if (r > .72) reach(Math.random() * hubs.length | 0); wait = .03 + Math.random() * .13; } else { if (r < .55) impulse(web.pts[Math.random() * web.pts.length | 0], 8 + Math.random() * 9); else if (r < .85) strike(false); else if (r < .93) strike(true); else reach(Math.random() * hubs.length | 0, Math.random() < .5); wait = .1 - Math.log(1 - Math.random()) * .42; } }
+  buzz *= Math.exp(-dt * 3.4); U.uBuzz.value = buzz; }
+function burn(dt) { let v = 0; const P = bA.position.array, O = bA.other.array, S = bA.side.array, T = bA.heat.array; bolts.forEach((b, i) => { if (!b) return; b.t += dt; if (b.t > b.life) { bolts[i] = null; return; } b.re -= dt; if (b.re < 0) { crooked(b); b.re = .035 + Math.random() * .04; b.fl = .55 + Math.random() * .45; }
+    const f = 1 - b.t / b.life, grow = Math.min(1, b.t / .05) * SEG; for (let j = 0; j < Math.min(SEG, Math.ceil(grow)); j++) { const a = b.jag[j], c = b.jag[j + 1]; for (let q = 0; q < 4; q++) { const e = q < 2 ? a : c, z = q < 2 ? c : a; P.set([e.x, e.y, e.z], v * 3); O.set([z.x, z.y, z.z], v * 3); S[v * 2] = q % 2 ? 1 : -1; S[v * 2 + 1] = q < 2 ? 1 : -1; T[v] = b.power * b.fl * Math.sqrt(f) * Math.min(1, (SEG - j) / 4 + .25); v++; } } });
+  boltGeo.setDrawRange(0, v / 4 * 6); if (v) for (const k in bA) { bA[k].needsUpdate = true; } }
 
 // ── names, projected onto the page so they stay sharp and reachable by keyboard ──
 const names = $('#names'), tip = $('#tip'), v3 = new THREE.Vector3();
@@ -111,7 +144,7 @@ const eye = new THREE.Vector3(0, 0, 13), aim = new THREE.Vector3(), eyeT = eye.c
 function look(i) { focus = i; U.uFocus.value = i; document.body.classList.toggle('near', i >= 0); hubs.forEach((h, j) => h.el.setAttribute('aria-pressed', j === i)); sheet(); }
 function sheet() { const s = $('#sheet'); if (focus < 0) { s.inert = true; return; } const h = hubs[focus]; s.inert = false; s.querySelector('h2').textContent = h.name; s.querySelector('.stat').textContent = h.stat; s.querySelector('.lab').textContent = h.label;
   const ul = s.querySelector('ul'); ul.innerHTML = ''; h.nodes.forEach((o, k) => { const li = document.createElement('li'); if (o.fresh) li.className = 'fresh'; li.innerHTML = '<span></span><i></i>'; li.firstChild.textContent = o.t; li.lastChild.textContent = o.d; const id = nodes.findIndex(q => q.h === focus && !q.hub) + k; li.onmouseenter = () => { U.uHot.value = id; }; li.onmouseleave = () => { U.uHot.value = -1; }; ul.append(li); }); ul.scrollTop = 0; s.querySelector('a').href = h.page; s.querySelector('a').textContent = `Open ${h.name}`; }
-function size() { W = innerWidth; H0 = innerHeight; const r = Math.min(devicePixelRatio || 1, W > 2000 ? 1.25 : 1.6); gl.setPixelRatio(r); gl.setSize(W, H0, false); U.uPx.value = r * H0 / 956; cam.aspect = W / H0; cam.fov = W / H0 > 1.2 ? 38 : 60; cam.updateProjectionMatrix(); }
+function size() { W = innerWidth; H0 = innerHeight; const r = Math.min(devicePixelRatio || 1, W > 2000 ? 1.25 : 1.6); gl.setPixelRatio(r); gl.setSize(W, H0, false); U.uPx.value = r * H0 / 956; cam.aspect = U.uAsp.value = W / H0; cam.fov = W / H0 > 1.2 ? 38 : 60; cam.updateProjectionMatrix(); }
 addEventListener('resize', size); size();
 canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, m: 0 }; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', e => { px = e.clientX; py = e.clientY; mx = px / W * 2 - 1; my = py / H0 * 2 - 1; if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; vs = dx * .0035; spin += vs; tilt = clamp(tilt + dy * .003, -.7, .7); });
@@ -125,7 +158,7 @@ function pick() { let b = -1, bd = 17 * 17; if (px >= 0 && !drag) nodes.forEach(
   if (hot >= 0) { const [x, y] = at(nodes[hot].p); tip.style.transform = `translate(${Math.min(x + 16, W - 300)}px,${y - 12}px)`; } }
 
 function step(dt) {
-  U.uT.value += dt; U.uIn.value = Math.min(1, U.uIn.value + dt / 2.1); U.uDim.value += ((focus >= 0 ? 1 : 0) - U.uDim.value) * Math.min(1, dt * 5);
+  U.uT.value += dt; U.uIn.value = Math.min(1, U.uIn.value + dt / 2.1); electric(dt); burn(dt); U.uDim.value += ((focus >= 0 ? 1 : 0) - U.uDim.value) * Math.min(1, dt * 5);
   if (!drag) { vs *= Math.exp(-dt * 2.5); spin += vs + (still || focus >= 0 ? 0 : dt * .035 * Math.cos(U.uT.value * .11)); if (focus < 0) tilt += (.06 - tilt) * dt * .4; }
   mind.rotation.set(tilt, spin, 0); mind.updateMatrixWorld();
   dials.forEach((d, i) => { d.rotation.z += dt * (i ? -.03 : .045); d.material.opacity = .32 * U.uIn.value * (1 - U.uDim.value * .8); });
@@ -150,12 +183,12 @@ function fill(d) {
 let sig = '';
 async function load() { try { const r = await fetch('/api/hive', { credentials: 'include' }); if (!r.ok) throw 0; const d = await r.json(); fill(d); const s = JSON.stringify(d.areas); if (s !== sig) { const k = hubs[focus]?.key; sig = s; build(d); look(k ? hubs.findIndex(h => h.key === k) : -1); } document.body.classList.remove('lost'); } catch { document.body.classList.add('lost'); } }
 $('#bar').onsubmit = async e => { e.preventDefault(); const t = box.value.trim(); if (!t) return; box.disabled = true;
-  try { const r = await post('/api/hive/log', { text: t }); tell(r.message, r.ok, r.undo); if (r.ok) { box.value = ''; if (r.open) { location.href = r.open; return; } await load(); ripple(r.area); } } catch { tell('That didn’t save. ASFA may be restarting; try again in a moment.', false); }
+  try { const r = await post('/api/hive/log', { text: t }); tell(r.message, r.ok, r.undo); if (r.ok) { box.value = ''; if (r.open) { location.href = r.open; return; } await load(); ripple(r.area); if (!still) { const h = hubs.findIndex(q => q.key === r.area); if (h >= 0) { reach(h, true); left = 9; wait = .25; } } } } catch { tell('That didn’t save. ASFA may be restarting; try again in a moment.', false); }
   box.disabled = false; box.focus(); };
 $('#undo').onclick = async () => { const u = undo; if (!u) return; const r = await post('/api/hive/undo', u).catch(() => ({})); tell(r.ok ? 'Taken back.' : 'Couldn’t take that back.', r.ok); load(); };
 addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== box) { e.preventDefault(); box.focus(); } });
 function clock() { const d = new Date(); $('#hm').textContent = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); $('#day').textContent = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); setTimeout(clock, (60 - d.getSeconds()) * 1000 + 30); }
 
-mind.add(glow, ...core(), ...dials); clock();
+mind.add(glow, ...core(), ...dials, boltMesh); clock();
 load().then(() => { requestAnimationFrame(t => { last = t; frame(t); }); }); setInterval(() => { if (!document.hidden) load(); }, 60000);
-window.hive = { step, draw: () => gl.render(scene, cam), look, U, load, nodes: () => nodes.length };
+window.hive = { strike, reach, step, draw: () => gl.render(scene, cam), look, U, load, nodes: () => nodes.length };
