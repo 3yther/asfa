@@ -114,6 +114,14 @@ for proactive reminders and daily summaries.
 - **`db` NameError fixed** — endpoints raised `NameError: 'db'` after an import
   was dropped; `import database as db` + `db.init_db()` were restored at module load.
 
+## The look and the crew (December 2026)
+- `static/css/after.css`, linked from `nav.html`, loads last and gives every inside page its look. Change the look there.
+- `frontend/*.js` are the sources for `static/js/{hive,cosmos,agents,control}.js`; rebuild with esbuild
+  (`--bundle --minify --format=iife`). `frontend/hole.js` is the black hole, shared by Cosmos and Mission Control.
+- `services/crew.py` holds the 13 agents. Each is a plain function returning a headline and findings; `crew_tick` runs
+  whoever is due. None may need an API key. Reports live in the `kv` store as `crew:<id>`.
+- `services/scent_images.py` finds bottle pictures (SerpAPI Google Images) and only downloads from its own saved results.
+
 ## What's Not Built Yet
 - **Email briefing** — SMTP daily-summary email path exists in config but the
   email delivery is not fully wired; summaries currently go to Telegram + the

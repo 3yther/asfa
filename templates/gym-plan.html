@@ -12,13 +12,12 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <link id="theme-css" rel="stylesheet" href="{{ url_for('static', filename='css/themes/' + ui_theme + '.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/gym.css') }}">
-<script src="{{ url_for('static', filename='js/decode.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/sounds.js') }}" defer></script>
 <style>
   .plan-screen { max-width: 1180px; margin: 0 auto; padding: 20px 16px 120px; }
   .plan-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 22px; }
   .plan-head-txt { min-width: 0; }
-  .plan-split-name { font: 600 13px var(--sans); color: var(--cyan); letter-spacing: .04em; margin-top: 6px; }
+  .plan-split-name { font: 600 14px var(--sans); color: var(--cyan); letter-spacing: 0; margin-top: 6px; }
   .plan-desc { color: var(--text-dim); font-size: .82rem; margin-top: 6px; max-width: 70ch; line-height: 1.5; }
 
   /* ── Week grid — 7 day columns, collapsing to cards on narrow screens ── */
@@ -29,11 +28,11 @@
     display: flex; flex-direction: column; gap: 8px;
   }
   .day-col.is-today { border-color: var(--cyan); box-shadow: 0 0 18px var(--cyan-glow); }
-  .day-name { font: 600 11px var(--mono, 'JetBrains Mono', monospace); letter-spacing: .1em; text-transform: uppercase; color: var(--text-dim); }
+  .day-name { font: 600 14px var(--mono, Inter, system-ui, sans-serif); letter-spacing: 0; text-transform: none; color: var(--text-dim); }
   .day-col.is-today .day-name { color: var(--cyan); }
   .day-type {
-    display: inline-block; align-self: flex-start; font: 700 10px var(--mono, 'JetBrains Mono', monospace);
-    letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid;
+    display: inline-block; align-self: flex-start; font: 700 14px var(--mono, Inter, system-ui, sans-serif);
+    letter-spacing: 0; text-transform: none; padding: 3px 8px; border-radius: 999px; border: 1px solid;
   }
   .type-push   { color: var(--cyan);  border-color: rgba(61,225,240,.35); background: rgba(61,225,240,.08); }
   .type-pull   { color: #a78bfa;      border-color: rgba(167,139,250,.35); background: rgba(167,139,250,.08); }
@@ -41,14 +40,14 @@
   .type-bike-core { color: var(--green); border-color: rgba(63,185,80,.35);  background: rgba(63,185,80,.08); }
   .type-rest   { color: var(--text-faint); border-color: rgba(140,170,200,.18); background: rgba(140,170,200,.05); }
   .day-ex { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-  .day-ex li { font-size: .72rem; color: var(--text); line-height: 1.35; padding-left: 9px; position: relative; }
-  .day-ex li::before { content: "▸"; position: absolute; left: 0; color: var(--cyan-deep); font-size: .6rem; top: 1px; }
+  .day-ex li { font-size: 0.82rem; color: var(--text); line-height: 1.35; padding-left: 9px; position: relative; }
+  .day-ex li::before { content: "▸"; position: absolute; left: 0; color: var(--cyan-deep); font-size: 0.82rem; top: 1px; }
   /* Prescribed sets/reps/weight, under the movement it belongs to. */
-  .ex-presc { display: block; font: 500 .66rem var(--mono, 'JetBrains Mono', monospace); color: var(--text-faint); }
-  .day-cardio { font-size: .68rem; color: var(--green); line-height: 1.35; border-top: 1px dashed rgba(140,170,200,.14); padding-top: 7px; margin-top: auto; }
-  .day-note { font-size: .66rem; color: var(--text-faint); line-height: 1.35; font-style: italic; }
+  .ex-presc { display: block; font: 500 0.82rem var(--mono, Inter, system-ui, sans-serif); color: var(--text-faint); }
+  .day-cardio { font-size: 0.82rem; color: var(--green); line-height: 1.35; border-top: 1px dashed rgba(140,170,200,.14); padding-top: 7px; margin-top: auto; }
+  .day-note { font-size: 0.82rem; color: var(--text-faint); line-height: 1.35; font-style: italic; }
   .split-tally { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
-  .tally-chip { font: 600 10px var(--mono, 'JetBrains Mono', monospace); letter-spacing: .08em; text-transform: uppercase;
+  .tally-chip { font: 600 14px var(--mono, Inter, system-ui, sans-serif); letter-spacing: 0; text-transform: none;
                 color: var(--text-dim); border: 1px solid rgba(140,170,200,.14); background: rgba(140,170,200,.04);
                 border-radius: 999px; padding: 4px 10px; }
   .tally-chip b { color: var(--cyan); font-weight: 700; }
@@ -61,26 +60,26 @@
   .road-stop:last-child  { border-radius: 0 8px 8px 0; }
   .road-stop + .road-stop { border-left: none; }
   .road-stop.stop-now  { border-color: var(--cyan); background: rgba(61,225,240,.06); z-index: 1; }
-  .road-label { font: 600 9px var(--mono, 'JetBrains Mono', monospace); letter-spacing: .12em; text-transform: uppercase; color: var(--text-faint); }
+  .road-label { font: 600 14px var(--mono, Inter, system-ui, sans-serif); letter-spacing: 0; text-transform: none; color: var(--text-faint); }
   .road-stop.stop-now .road-label { color: var(--cyan); }
-  .road-weight { font: 700 1.25rem var(--mono, 'JetBrains Mono', monospace); color: var(--text); margin-top: 4px; }
+  .road-weight { font: 700 1.25rem var(--mono, Inter, system-ui, sans-serif); color: var(--text); margin-top: 4px; }
   .road-stop.stop-now .road-weight { color: var(--cyan); text-shadow: 0 0 14px var(--cyan-glow); }
-  .road-meta { font-size: .64rem; color: var(--text-dim); margin-top: 3px; line-height: 1.3; }
+  .road-meta { font-size: 0.82rem; color: var(--text-dim); margin-top: 3px; line-height: 1.3; }
 
   .bar-wrap { margin-top: 12px; }
   .bar-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 6px; }
-  .bar-label { font-size: .74rem; color: var(--text); }
-  .bar-val { font: 700 .74rem var(--mono, 'JetBrains Mono', monospace); color: var(--cyan); }
+  .bar-label { font-size: 0.82rem; color: var(--text); }
+  .bar-val { font: 700 0.82rem var(--mono, Inter, system-ui, sans-serif); color: var(--cyan); }
   .bar-track { height: 7px; border-radius: 999px; background: rgba(140,170,200,.1); overflow: hidden; border: 1px solid rgba(140,170,200,.1); }
   .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--cyan-deep), var(--cyan));
               box-shadow: 0 0 12px var(--cyan-glow); transition: width .6s cubic-bezier(.22,1,.36,1); }
   .bar-fill.fill-green { background: linear-gradient(90deg, #2a8f3c, var(--green)); box-shadow: 0 0 12px rgba(63,185,80,.35); }
-  .bar-sub { font-size: .66rem; color: var(--text-faint); margin-top: 5px; line-height: 1.4; }
+  .bar-sub { font-size: 0.82rem; color: var(--text-faint); margin-top: 5px; line-height: 1.4; }
 
   /* A warning that reads as information, not alarm. */
   .note-flag { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; padding: 9px 11px;
                border: 1px solid rgba(245,158,11,.25); background: rgba(245,158,11,.06);
-               border-radius: 7px; font-size: .7rem; color: var(--text-dim); line-height: 1.45; }
+               border-radius: 7px; font-size: 0.82rem; color: var(--text-dim); line-height: 1.45; }
   .note-flag b { color: var(--amber); font-weight: 600; }
 
   /* ── Goals ── */
@@ -88,22 +87,22 @@
   .goal-row { padding-bottom: 14px; border-bottom: 1px solid rgba(140,170,200,.07); }
   .goal-row:last-child { border-bottom: none; padding-bottom: 0; }
   .goal-name { font-size: .82rem; color: var(--text); font-weight: 600; }
-  .goal-qual { display: inline-block; font: 600 9px var(--mono, 'JetBrains Mono', monospace); letter-spacing: .1em;
-               text-transform: uppercase; color: var(--text-faint); border: 1px solid rgba(140,170,200,.16);
+  .goal-qual { display: inline-block; font: 600 14px var(--mono, Inter, system-ui, sans-serif); letter-spacing: 0;
+               text-transform: none; color: var(--text-faint); border: 1px solid rgba(140,170,200,.16);
                border-radius: 999px; padding: 2px 7px; margin-left: 6px; vertical-align: middle; }
-  .goal-note { font-size: .68rem; color: var(--text-faint); margin-top: 4px; line-height: 1.4; }
-  .goal-days { font: 600 .66rem var(--mono, 'JetBrains Mono', monospace); color: var(--text-dim); white-space: nowrap; }
+  .goal-note { font-size: 0.82rem; color: var(--text-faint); margin-top: 4px; line-height: 1.4; }
+  .goal-days { font: 600 0.82rem var(--mono, Inter, system-ui, sans-serif); color: var(--text-dim); white-space: nowrap; }
 
   /* ── Quick stats ── */
   .qs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
   .qs-card { border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: var(--panel-2); padding: 16px 14px; min-width: 0; }
-  .qs-label { font: 600 9px var(--mono, 'JetBrains Mono', monospace); letter-spacing: .12em; text-transform: uppercase; color: var(--text-faint); }
-  .qs-value { font: 700 1.7rem var(--mono, 'JetBrains Mono', monospace); color: var(--cyan); margin-top: 6px; line-height: 1; text-shadow: 0 0 16px var(--cyan-glow); }
+  .qs-label { font: 600 14px var(--mono, Inter, system-ui, sans-serif); letter-spacing: 0; text-transform: none; color: var(--text-faint); }
+  .qs-value { font: 700 1.7rem var(--mono, Inter, system-ui, sans-serif); color: var(--cyan); margin-top: 6px; line-height: 1; text-shadow: 0 0 16px var(--cyan-glow); }
   .qs-value.val-muted { color: var(--text-faint); text-shadow: none; font-size: 1rem; }
-  .qs-sub { font-size: .64rem; color: var(--text-dim); margin-top: 6px; line-height: 1.35; }
+  .qs-sub { font-size: 0.82rem; color: var(--text-dim); margin-top: 6px; line-height: 1.35; }
 
-  .plan-notes { font-size: .74rem; color: var(--text-dim); line-height: 1.6; }
-  .empty-note { color: var(--text-faint); font-size: .76rem; }
+  .plan-notes { font-size: 0.82rem; color: var(--text-dim); line-height: 1.6; }
+  .empty-note { color: var(--text-faint); font-size: 0.82rem; }
 
   /* ── Edit modal ── */
   .modal-back { position: fixed; inset: 0; background: rgba(0,4,8,.78); backdrop-filter: blur(4px);
@@ -111,21 +110,21 @@
   .modal-box { background: var(--panel); border: 1px solid var(--line-bright, rgba(61,225,240,.3)); border-radius: var(--r-md, 12px);
                padding: 24px; width: 100%; max-width: 520px; max-height: 86vh; overflow-y: auto;
                box-shadow: 0 20px 60px rgba(0,0,0,.6), 0 0 40px var(--cyan-glow); }
-  .modal-box h2 { font: 600 13px var(--sans); color: var(--cyan); letter-spacing: .04em; margin-bottom: 4px; }
-  .modal-sub { font-size: .7rem; color: var(--text-faint); margin-bottom: 18px; line-height: 1.4; }
+  .modal-box h2 { font: 600 14px var(--sans); color: var(--cyan); letter-spacing: 0; margin-bottom: 4px; }
+  .modal-sub { font-size: 0.82rem; color: var(--text-faint); margin-bottom: 18px; line-height: 1.4; }
   .fld { margin-bottom: 14px; }
-  .fld label { display: block; font: 600 9px var(--mono, 'JetBrains Mono', monospace); letter-spacing: .1em;
-               text-transform: uppercase; color: var(--text-dim); margin-bottom: 5px; }
+  .fld label { display: block; font: 600 14px var(--mono, Inter, system-ui, sans-serif); letter-spacing: 0;
+               text-transform: none; color: var(--text-dim); margin-bottom: 5px; }
   /* text-transform:none overrides the global uppercase input rule — these fields
      hold prose (a split name, notes), so the field must show what will be saved. */
   .fld input, .fld textarea {
     width: 100%; background: var(--void, #05080D); border: 1px solid var(--line); border-radius: 6px;
-    padding: 9px 11px; color: var(--text); font: 400 .8rem var(--sans); text-transform: none; }
+    padding: 9px 11px; color: var(--text); font: 400 0.82rem var(--sans); text-transform: none; }
   .fld input:focus, .fld textarea:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 2px var(--cyan-glow); }
   .fld textarea { resize: vertical; min-height: 70px; line-height: 1.5; }
-  .fld-hint { font-size: .63rem; color: var(--text-faint); margin-top: 4px; line-height: 1.4; }
+  .fld-hint { font-size: 0.82rem; color: var(--text-faint); margin-top: 4px; line-height: 1.4; }
   .modal-acts { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
-  .modal-err { color: var(--red); font-size: .7rem; margin-top: 10px; min-height: 1em; }
+  .modal-err { color: var(--red); font-size: 0.82rem; margin-top: 10px; min-height: 1em; }
 
   @media (max-width: 900px) {
     .week-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

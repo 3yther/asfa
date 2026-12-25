@@ -23,15 +23,15 @@
   .scout-wrap { max-width: 1180px; margin: 0 auto; }
   .scout-topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
   .return-btn {
-    font-family: 'JetBrains Mono', monospace; font-size: .68rem; letter-spacing: 1.5px;
+    font-family: Inter, system-ui, sans-serif; font-size: 0.82rem; letter-spacing: 0;
     color: var(--scout); text-decoration: none; padding: 9px 16px;
     border: 1px solid var(--scout-dim); border-radius: var(--radius);
     background: rgba(57,255,20,.05);
   }
   .return-btn:hover { background: rgba(57,255,20,.14); box-shadow: 0 0 14px rgba(57,255,20,.25); }
   .scout-brand { text-align: right; }
-  .scout-brand .t { font-family: 'JetBrains Mono', monospace; font-size: 1.05rem; font-weight: 700; letter-spacing: 3px; color: var(--scout); text-shadow: 0 0 10px rgba(57,255,20,.5); }
-  .scout-brand .s { font-size: .55rem; letter-spacing: 3px; color: var(--muted); }
+  .scout-brand .t { font-family: Inter, system-ui, sans-serif; font-size: 1.05rem; font-weight: 700; letter-spacing: 0; color: var(--scout); text-shadow: 0 0 10px rgba(57,255,20,.5); }
+  .scout-brand .s { font-size: 0.82rem; letter-spacing: 0; color: var(--muted); }
 
   .panel {
     background: rgba(4,10,6,.7); border: 1px solid var(--scout-dim);
@@ -39,21 +39,21 @@
     box-shadow: 0 0 18px rgba(57,255,20,.08);
   }
   .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
-  .panel-head h2 { font-family: 'JetBrains Mono', monospace; font-size: .8rem; letter-spacing: 2px; color: var(--scout); text-transform: uppercase; }
-  .counts { font-family: 'JetBrains Mono', monospace; font-size: .62rem; letter-spacing: 1.2px; color: var(--muted); }
+  .panel-head h2 { font-family: Inter, system-ui, sans-serif; font-size: 0.82rem; letter-spacing: 0; color: var(--scout); text-transform: none; }
+  .counts { font-family: Inter, system-ui, sans-serif; font-size: 0.82rem; letter-spacing: 0; color: var(--muted); }
 
-  table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
   th, td { text-align: left; padding: 9px 11px; vertical-align: middle; }
-  thead th { font-family: 'JetBrains Mono', monospace; font-size: .58rem; letter-spacing: 1.5px; color: var(--scout); text-transform: uppercase; border-bottom: 1px solid var(--scout-dim); }
+  thead th { font-family: Inter, system-ui, sans-serif; font-size: 0.82rem; letter-spacing: 0; color: var(--scout); text-transform: none; border-bottom: 1px solid var(--scout-dim); }
   tbody tr { border-bottom: 1px solid rgba(57,255,20,.08); }
   tbody tr:nth-child(odd) { background: rgba(57,255,20,.035); }
   tbody tr:hover { background: rgba(57,255,20,.09); }
   tbody tr.off { opacity: .45; }
   .muted { color: var(--muted); }
-  .aliases { font-family: 'JetBrains Mono', monospace; font-size: .62rem; color: var(--muted); }
-  .empty { color: var(--muted); font-size: .8rem; padding: 16px 4px; text-align: center; }
+  .aliases { font-family: Inter, system-ui, sans-serif; font-size: 0.82rem; color: var(--muted); }
+  .empty { color: var(--muted); font-size: 0.82rem; padding: 16px 4px; text-align: center; }
 
-  .prio { font-family: 'JetBrains Mono', monospace; font-size: .56rem; letter-spacing: 1px; padding: 3px 9px; border-radius: 20px; border: 1px solid currentColor; }
+  .prio { font-family: Inter, system-ui, sans-serif; font-size: 0.82rem; letter-spacing: 0; padding: 3px 9px; border-radius: 20px; border: 1px solid currentColor; }
   .prio.p1 { color: #ff4d4d; background: rgba(255,77,77,.12); }
   .prio.p2 { color: var(--gold); background: rgba(245,197,66,.1); }
   .prio.p3 { color: var(--muted); background: rgba(255,255,255,.05); }
@@ -66,7 +66,7 @@
   .toggle input:checked + .track::after { transform: translateX(20px); background: var(--scout); box-shadow: 0 0 8px var(--scout); }
 
   .add-toggle {
-    font-family: 'JetBrains Mono', monospace; font-size: .6rem; letter-spacing: 1.5px;
+    font-family: Inter, system-ui, sans-serif; font-size: 0.82rem; letter-spacing: 0;
     background: rgba(57,255,20,.1); color: var(--scout); border: 1px solid var(--scout-dim);
     border-radius: var(--radius); padding: 7px 14px; cursor: pointer;
   }
@@ -75,14 +75,14 @@
   .add-form input, .add-form select {
     background: #02110a; color: var(--scout); border: 1px solid var(--scout-dim);
     border-radius: var(--radius); padding: 8px 10px;
-    font-family: 'JetBrains Mono', monospace; font-size: .7rem;
+    font-family: Inter, system-ui, sans-serif; font-size: 0.82rem;
   }
   .add-form button {
-    font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: .7rem; letter-spacing: 2px;
+    font-family: Inter, system-ui, sans-serif; font-weight: 700; font-size: 0.82rem; letter-spacing: 0;
     color: #051a02; background: linear-gradient(180deg, #6dff4f, #39ff14);
     border: none; border-radius: 6px; padding: 9px 20px; cursor: pointer;
   }
-  .form-msg { font-family: 'JetBrains Mono', monospace; font-size: .62rem; color: #ff4d4d; min-height: 1em; margin-bottom: 8px; }
+  .form-msg { font-family: Inter, system-ui, sans-serif; font-size: 0.82rem; color: #ff4d4d; min-height: 1em; margin-bottom: 8px; }
 </style>
 </head>
 <body>

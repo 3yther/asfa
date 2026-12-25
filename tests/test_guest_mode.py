@@ -61,7 +61,7 @@ def test_guest_lands_on_the_demo_dashboard(guest):
     body = r.get_data(as_text=True)
     assert r.status_code == 200
     assert "DEMO MODE" in body              # the watermark from nav.html
-    assert "PORTFOLIO" in body
+    assert ">Portfolio</a>" in body
 
 
 @pytest.mark.parametrize("path", ["/", "/gym", "/gym/plan", "/nutrition", "/portfolio"])

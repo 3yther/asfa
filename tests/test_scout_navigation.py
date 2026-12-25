@@ -54,7 +54,7 @@ def test_the_dashboard_scout_entry_opens_the_hub():
 
 def test_the_dashboard_scout_entry_is_not_the_old_radar():
     html = _body("/")
-    entry = re.search(r'<a[^>]*class="nav-tab[^"]*"[^>]*>SCOUT</a>', html)
+    entry = re.search(r'<a[^>]*class="nav-tab[^"]*"[^>]*>Scout</a>', html)
     assert entry, "the SCOUT menu entry is gone entirely"
     assert f'href="{HUB}"' in entry.group(0)
 

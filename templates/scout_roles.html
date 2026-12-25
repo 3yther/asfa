@@ -16,10 +16,10 @@
 </head>
 <body class="sr-body">
 
+{% with active = "scout_roles" %}{% include "nav.html" %}{% endwith %}
 {# ── Shell: a small ASFA mark and the four tabs. No avatar, no name. ───── #}
 <header class="sr-top">
   <div class="sr-top-in">
-    <a class="sr-mark" href="/">ASFA</a>
     <nav class="sr-tabs" role="tablist" aria-label="Scout screens">
       <button type="button" class="sr-tab" role="tab" id="tab-find"
               aria-controls="screen-find" aria-selected="true" data-screen="find">Find roles</button>

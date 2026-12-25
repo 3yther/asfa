@@ -113,11 +113,12 @@ def _scents(today):
 
 
 def _agents(today):
-    rows = db.get_agents()
-    if not rows:
-        return None
-    return {"stat": str(len(rows)), "label": "standing by",
-            "nodes": [{"t": r.get("name") or r["id"], "d": (r.get("role") or r.get("title") or "agent"), "w": 2, "fresh": False} for r in rows]}
+    from services import crew
+    rows = crew.view()["crew"]
+    need = sum(1 for a in rows if a["state"] in ("act", "fail") and a["id"] != "nexus")
+    return {"stat": str(need or len(rows)), "label": ("needs you" if need == 1 else "need you") if need else "all quiet",
+            "nodes": [{"t": a["name"], "d": (a["report"] or {}).get("headline") or a["job"], "w": 4 if a["state"] == "act" else 2,
+                       "fresh": a["state"] == "act"} for a in rows]}
 
 
 AREAS = [("train", "Training", "/gym", _train), ("fuel", "Fuel", "/nutrition", _fuel),

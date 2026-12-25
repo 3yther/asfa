@@ -4,6 +4,9 @@
    own UTC clock + mission-day counter so it works on pages without main.js.
    Also pulls in the CSRF meta tag + fetch wrapper for every screen. #}
 {% include "_csrf.html" %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/after.css') }}">
+{% set ink = {"gym": "鍛", "nutrition": "食", "scout": "探", "scout_roles": "探", "fragrances": "香", "interview": "問", "system": "守", "approvals": "許", "agents": "衆"}.get(active) %}
+{% if ink %}<span class="ink" aria-hidden="true">{{ ink }}</span>{% endif %}
 <nav class="asfa-nav" aria-label="Primary">
   <div class="nav-left">
     {# The logo is the way back to the active entrance theme's full-screen menu
@@ -11,30 +14,29 @@
        and for entrance_theme 'none', which has no menu screen. The tabs below
        are unaffected — the menu is an optional way to navigate, never a
        required one. #}
-    <a class="nav-logo" href="{{ menu_url | default('/', true) }}"><span class="lb">[</span><span data-decode>ASFA</span><span class="rb">]</span></a>
+    <a class="nav-logo" href="{{ menu_url | default('/', true) }}"><span class="lb">[</span><span >ASFA</span><span class="rb">]</span></a>
     <span class="nav-day" id="nav-day" data-decode>DAY --</span>
   </div>
   {# Guests only see the screens the demo covers (_GUEST_PAGES in app.py);
      the rest would just bounce them back to /portfolio. #}
   <div class="nav-tabs">
-    <a class="nav-tab {{ 'active' if active == 'command' }}"    href="/">COMMAND</a>
+    <a class="nav-tab {{ 'active' if active == 'command' }}"    href="/">Command</a>
+    <a class="nav-tab {{ 'active' if active == 'gym' }}"        href="/gym">Gym</a>
+    <a class="nav-tab {{ 'active' if active == 'nutrition' }}"  href="/nutrition">Fuel</a>
     {% if not is_guest %}
-    <a class="nav-tab {{ 'active' if active == 'agents' }}"     href="/agents">AGENTS</a>
-    <a class="nav-tab {{ 'active' if active == 'approvals' }}"  href="/approvals">APPROVALS</a>
-    <a class="nav-tab {{ 'active' if active == 'system' }}"     href="/system">SYSTEM</a>
+    <a class="nav-tab {{ 'active' if active in ('scout', 'scout_roles') }}" href="/scout/roles">Scout</a>
+    <a class="nav-tab {{ 'active' if active == 'fragrances' }}" href="/fragrances">Scents</a>
+    <a class="nav-tab {{ 'active' if active == 'interview' }}"  href="/interview">Interview</a>
+    <a class="nav-tab {{ 'active' if active == 'agents' }}"     href="/agents">Agents</a>
+    <a class="nav-tab {{ 'active' if active == 'mission' }}"    href="/mission-control">Mission&nbsp;Control</a>
+    <a class="nav-tab {{ 'active' if active == 'approvals' }}"  href="/approvals">Approvals</a>
+    <a class="nav-tab {{ 'active' if active == 'system' }}"     href="/system">System</a>
     {% endif %}
-    <a class="nav-tab {{ 'active' if active == 'gym' }}"        href="/gym">GYM</a>
-    <a class="nav-tab {{ 'active' if active == 'nutrition' }}"  href="/nutrition">FUEL</a>
-    {% if not is_guest %}
-    <a class="nav-tab {{ 'active' if active in ('scout', 'scout_roles') }}" href="/scout/roles">SCOUT</a>
-    <a class="nav-tab {{ 'active' if active == 'fragrances' }}" href="/fragrances">SCENTS</a>
-    <a class="nav-tab {{ 'active' if active == 'interview' }}"  href="/interview">INTERVIEW</a>
-    <a class="nav-tab {{ 'active' if active == 'mission' }}"    href="/mission-control">MISSION&nbsp;CONTROL</a>
-    {% endif %}
-    <a class="nav-tab {{ 'active' if active == 'portfolio' }}"  href="/portfolio">PORTFOLIO</a>
+    <a class="nav-tab {{ 'active' if active == 'portfolio' }}"  href="/portfolio">Portfolio</a>
   </div>
   <div class="nav-right">
     {% if is_guest %}<span class="nav-guest-chip" title="Read-only demo session">GUEST</span>{% endif %}
+    {% if not is_guest %}<a class="nav-mail" href="{{ mail_url }}" target="_blank" rel="noopener">Email</a>{% endif %}
     <button id="sound-toggle" type="button" title="Toggle UI sounds"
       onclick="if(window.SoundFX){SoundFX.toggle(); this.textContent = SoundFX.isEnabled() ? '🔊' : '🔇';}">🔇</button>
     <span class="nav-clock" id="nav-clock">--:--:-- UTC</span>
@@ -43,7 +45,7 @@
        cyberpunk cyan surviving on an otherwise fully themed screen. #}
     <button id="nav-logout" type="button" title="Log out"
       style="background:none;border:1px solid rgba(var(--cyan-rgb),.25);color:rgba(var(--cyan-rgb),.55);
-             border-radius:4px;padding:2px 8px;cursor:pointer;font:inherit;font-size:.8em;">⏻</button>
+             border-radius:4px;padding:2px 8px;cursor:pointer;font:inherit;font-size:.8em;">Log out</button>
   </div>
 </nav>
 {% if is_guest %}
@@ -68,7 +70,7 @@
   // never mislabelled again.
   var FMT = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/London", hour: "2-digit", minute: "2-digit",
-    second: "2-digit", hour12: false, timeZoneName: "short",
+    hour12: false,
   });
 
   // When the Settings clock override is active, the whole app stamps logs at a

@@ -607,8 +607,8 @@
         stageSelect(card) + "</div>",
     ];
     if (card.description) {
-      body.push("<h3 style=\"font-size:.72rem;letter-spacing:.8px;" +
-        "text-transform:uppercase;margin:0 0 6px;\">Description</h3>");
+      body.push("<h3 style=\"font-size:0.82rem;letter-spacing:0;" +
+        "text-transform:none;margin:0 0 6px;\">Description</h3>");
       body.push('<p class="sr-desc">' + esc(card.description) + "</p>");
     } else {
       body.push('<p class="sr-group-note">No description stored yet. ' +

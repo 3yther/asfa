@@ -153,17 +153,17 @@ function renderHero(rec) {
     <div class="hero-grid">
       <div class="hero-bottle">${bottleArt(f, "hero-img")}</div>
       <div class="hero-main">
-        <div class="hero-name">${f.is_signature ? "★ " : ""}${esc(f.name)}</div>
+        <div class="hero-name">${f.is_signature ? "" : ""}${esc(f.name)}</div>
         <div class="hero-brand mono">${esc(f.brand)} · ${esc(f.concentration || "")}</div>
         <p class="hero-reason">${esc(rec.reason)}</p>
         <div class="hero-routine">
-          <div class="routine-head mono">FULL ROUTINE</div>
+          <div class="routine-head mono">Full routine</div>
           ${routineChecklist(rec.routine)}
           <div class="routine-step rs-final">
             <span class="rs-text"><b>${esc(f.name)}</b></span>
             <span class="rs-label mono">Spray</span></div>
         </div>
-        <button class="btn btn-primary hero-wear" id="hero-wear-btn">✓ Wear this</button>
+        <button class="btn btn-primary hero-wear" id="hero-wear-btn">Wear this</button>
       </div>
     </div>`;
   $("#hero-wear-btn").addEventListener("click", () =>
@@ -269,7 +269,7 @@ async function loadStats() {
     strip.innerHTML = `
       <div class="fs-item"><span class="fs-num mono glow">${s.wears_this_month}</span><span class="fs-label">wears this month</span></div>
       <div class="fs-item"><span class="fs-val">${most}</span><span class="fs-label">most worn</span></div>
-      <div class="fs-item ${s.neglected.length ? "fs-warn" : ""}"><span class="fs-val">${negl}</span><span class="fs-label">neglected (&gt;30d)</span></div>
+      <div class="fs-item ${s.neglected.length ? "fs-warn" : ""}"><span class="fs-val">${negl}</span><span class="fs-label">not worn in a month</span></div>
       <div class="fs-item fs-rotation"><div class="rotation-bars" aria-label="Rotation balance">${bars}</div><span class="fs-label">rotation balance</span></div>`;
   } catch (e) {
     strip.innerHTML = `<div class="muted">// STATS UNAVAILABLE</div>`;
@@ -301,7 +301,9 @@ function wearCalendar(wears) {
   return `<div class="wear-cal">${cells.join("")}</div>`;
 }
 
+let openId = null;
 async function openDetail(id) {
+  openId = id;
   const overlay = $("#frag-detail-overlay");
   const body = $("#frag-detail-body");
   overlay.hidden = false;
@@ -315,9 +317,9 @@ async function openDetail(id) {
   const vibes = String(f.vibe || "").split(",").filter(Boolean);
   body.innerHTML = `
     <div class="fd-top">
-      <div class="fd-img-wrap">${bottleArt(f, "fd-img")}</div>
+      <div class="fd-img-wrap">${bottleArt(f, "fd-img")}<button type="button" class="fd-pick" id="fd-pick">Change picture</button></div>
       <div class="fd-id">
-        <div class="fd-name">${f.is_signature ? "★ " : ""}${esc(f.name)}</div>
+        <div class="fd-name">${f.is_signature ? "" : ""}${esc(f.name)}</div>
         <div class="fd-brand mono">${esc(f.brand)}</div>
         <div class="bottle-chips">
           <span class="chip chip-conc">${esc(f.concentration || "?")}</span>
@@ -328,6 +330,7 @@ async function openDetail(id) {
         <div class="fd-seasons mono">${seasons.map(s => `<span class="season">${esc(s.trim())}</span>`).join(" ")}</div>
       </div>
     </div>
+    <div class="fd-pics" id="fd-pics" hidden></div>
     <div class="fd-pyramid">
       ${["Top", "Heart", "Base"].map(t => `
         <div class="pyr-tier pyr-${t.toLowerCase()}">
@@ -336,7 +339,7 @@ async function openDetail(id) {
         </div>`).join("")}
     </div>
     <div class="fd-routine">
-      <div class="routine-head mono">RECOMMENDED ROUTINE</div>
+      <div class="routine-head mono">Recommended routine</div>
       ${routineChecklist(f.pairing)}
       ${f.pairing && f.pairing.reason ? `<p class="fd-reason muted-sub">${esc(f.pairing.reason)}</p>` : ""}
       ${f.pairing && f.pairing.id ? `
@@ -386,6 +389,34 @@ function initDetailClose() {
   $("#frag-detail-close").addEventListener("click", close);
   overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !overlay.hidden) close(); });
+}
+
+/* Pictures from Google Images: the server searches, you tap the one that's yours. */
+document.addEventListener("click", async (e) => {
+  const pick = e.target.closest("#fd-pick"), pic = e.target.closest("[data-pic]"), box = $("#fd-pics");
+  if (!pick && !pic) return;
+  const id = openId, say = (t) => { const p = box.querySelector(".fd-say") || box.appendChild(el("p", "fd-say", "")); p.textContent = t; };
+  if (pick) {
+    if (!box.hidden) { box.hidden = true; return; }
+    box.hidden = false; box.innerHTML = '<p class="fd-say">Looking on Google Images…</p>';
+    try {
+      const d = await picReq(`${API}/${id}/pictures`);
+      box.innerHTML = d.pictures.map(p => `<button type="button" data-pic="${p.i}" title="${esc(p.title)}"><img src="${esc(p.thumb)}" alt="${esc(p.title)}" referrerpolicy="no-referrer"></button>`).join("") + '<p class="fd-say">Tap the right bottle. It saves to your Mac.</p>';
+    } catch (err) { say(err.message); }
+    return;
+  }
+  box.classList.add("busy"); say("Saving…");
+  try {
+    await picReq(`${API}/${id}/pictures`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ i: +pic.dataset.pic }) });
+    await refreshShelf(); if (openId === id) openDetail(id); loadHero();
+  } catch (err) { say(err.message); }
+  box.classList.remove("busy");
+});
+async function picReq(url, opts) {
+  const r = await fetch(url, { credentials: "include", ...opts });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || "That didn't work.");
+  return d;
 }
 
 /* ── 4. Image upload (magic bytes + size validated server-side too) ──── */

@@ -627,7 +627,8 @@ def _inject_ui_theme():
             menu_url = url_for("samurai_theme")
         elif entrance == "cosmos":
             menu_url = url_for("cosmos_theme")
-    return {"ui_theme": theme, "menu_url": menu_url}
+    return {"ui_theme": theme, "menu_url": menu_url,
+            "mail_url": os.environ.get("MAIL_URL", "https://mail.google.com/")}
 
 
 # ── Login brute-force lockout ──────────────────────────────────────────────────
@@ -942,6 +943,29 @@ def api_hive_undo():
         return jsonify({"ok": quick_log.undo(d.get("kind"), d.get("id"))})
     except (TypeError, ValueError):
         return jsonify({"ok": False}), 400
+
+
+@app.route("/api/crew")
+def api_crew():
+    from services import crew
+    return jsonify(crew.view())
+
+
+@app.route("/api/crew/<aid>/run", methods=["POST"])
+def api_crew_run(aid):
+    from services import crew
+    if aid == "all":
+        threading.Thread(target=crew.run_all, daemon=True).start()
+        return jsonify({"ok": True})
+    if aid not in crew.BY:
+        return jsonify({"error": "unknown agent"}), 404
+    return jsonify({"ok": True, "report": crew.run(aid)})
+
+
+@app.route("/api/crew/<aid>/act", methods=["POST"])
+def api_crew_act(aid):
+    from services import crew
+    return jsonify(crew.act(aid))
 
 
 @app.route("/tools")
@@ -3454,6 +3478,25 @@ def api_fragrance_image(fragrance_id):
     image_url = f"/static/uploads/fragrances/{filename}?v={int(datetime.now().timestamp())}"
     db.set_fragrance_image(fragrance_id, image_url)
     return jsonify({"ok": True, "image_url": image_url})
+
+
+@app.route("/api/fragrances/<int:fragrance_id>/pictures", methods=["GET", "POST"])
+def api_fragrance_pictures(fragrance_id):
+    """GET: Google Images results for a bottle. POST {"i": n}: use result n."""
+    from services import scent_images as si
+    f = db.get_fragrance(fragrance_id)
+    if not f:
+        return jsonify({"error": "not found"}), 404
+    try:
+        if request.method == "GET":
+            return jsonify({"pictures": [{"i": i, "thumb": x["thumb"], "title": x["title"], "source": x["source"]}
+                                         for i, x in enumerate(si.results(f)[:12])]})
+        i = (request.get_json(silent=True) or {}).get("i")
+        if type(i) is not int:
+            return jsonify({"error": "pick a picture"}), 400
+        return jsonify({"ok": True, "image_url": si.use(f, i, FRAGRANCE_UPLOAD_DIR)})
+    except si.PictureError as e:
+        return jsonify({"error": str(e)}), 502
 
 
 # ── Money ──────────────────────────────────────────────────────────────────────

@@ -12,7 +12,6 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <link id="theme-css" rel="stylesheet" href="{{ url_for('static', filename='css/themes/' + ui_theme + '.css') }}">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="{{ url_for('static', filename='js/decode.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/sounds.js') }}" defer></script>
 </head>
 <body>
@@ -21,38 +20,19 @@
 {% include "nav.html" with context %}
 
 <main class="agents-screen">
-  <h1 class="screen-title" data-decode>System Status</h1>
+  <h1 class="screen-title" data-decode>System</h1>
   <p class="screen-sub">Infrastructure &amp; service health</p>
 
+  <p class="lede">Backups, security, errors and updates are watched by <a href="/agents">your agents</a>.</p>
   <div class="agents-grid">
     <div class="card sci-fi-panel" data-card="system-clock">
       <h3>System Clock</h3>
       <div id="system-clock-container">Loading…</div>
     </div>
 
-    <div class="card sci-fi-panel" data-card="system-health">
-      <h3>System Health</h3>
-      <div id="system-health-container">Loading…</div>
-    </div>
-
-    <div class="card sci-fi-panel" data-card="agents-critical">
-      <h3>Critical Alerts</h3>
-      <div id="critical-alerts">Loading…</div>
-    </div>
-
-    <div class="card sci-fi-panel" data-card="backup-status">
-      <h3>Backup Status</h3>
-      <div id="backup-status">Loading…</div>
-    </div>
-
     <div class="card sci-fi-panel" data-card="scheduled-jobs">
       <h3>Scheduled Jobs</h3>
       <div id="scheduled-jobs">Loading…</div>
-    </div>
-
-    <div class="card sci-fi-panel" data-card="external-apis">
-      <h3>External Integrations</h3>
-      <div id="external-apis">Loading…</div>
     </div>
 
     <div class="card sci-fi-panel" data-card="display-prefs">

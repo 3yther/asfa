@@ -16,9 +16,9 @@
 }
 .nutrition-head { text-align: center; margin-bottom: 18px; position: relative; }
 .nutrition-head .screen-title {
-  font-size: 1.7rem; font-weight: 800; letter-spacing: .5px; color: var(--text);
+  font-size: 1.7rem; font-weight: 800; letter-spacing: 0; color: var(--text);
 }
-.nutrition-head .screen-sub { color: var(--muted); font-size: .82rem; letter-spacing: 1px; }
+.nutrition-head .screen-sub { color: var(--muted); font-size: .82rem; letter-spacing: 0; }
 
 .nutrition-layout { display: grid; gap: 16px; }
 .nutrition-screen .card { padding: 20px; }
@@ -30,7 +30,7 @@
 }
 .nutrition-screen .nh-arrow { padding: 2px 12px; font-size: 17px; line-height: 1; min-width: 0; }
 .nutrition-screen .nh-date {
-  font: 600 13px var(--mono); letter-spacing: .06em; color: var(--text);
+  font: 600 14px var(--mono); letter-spacing: 0; color: var(--text);
   min-width: 110px; text-align: center;
 }
 
@@ -48,7 +48,7 @@
   border-color: var(--cyan); box-shadow: 0 0 12px var(--cyan-glow); background: var(--panel-2);
 }
 .nutrition-screen .nh-week-day {
-  font: 600 9px var(--mono); letter-spacing: .1em; color: var(--text-dim); text-transform: uppercase;
+  font: 600 14px var(--mono); letter-spacing: 0; color: var(--text-dim); text-transform: none;
 }
 .nutrition-screen .nh-week-col.current .nh-week-day { color: var(--cyan); }
 .nutrition-screen .nh-week-bars { display: flex; gap: 3px; align-items: flex-end; height: 46px; }
@@ -68,7 +68,7 @@
   display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 12px;
 }
 .nutrition-screen .nh-lg {
-  font: 600 8px var(--mono); letter-spacing: .12em; color: var(--text-dim);
+  font: 600 14px var(--mono); letter-spacing: 0; color: var(--text-dim);
   display: inline-flex; align-items: center; gap: 4px;
 }
 .nutrition-screen .nh-lg::before {
@@ -90,7 +90,7 @@
 }
 .nutrition-screen .nh-dot {
   background: none; border: none; cursor: pointer; padding: 2px;
-  font-size: 9px; line-height: 1; color: var(--line-bright); transition: color .2s ease;
+  font-size: 14px; line-height: 1; color: var(--line-bright); transition: color .2s ease;
 }
 .nutrition-screen .nh-dot:hover { color: var(--text-dim); }
 .nutrition-screen .nh-dot.active { color: var(--cyan); }
@@ -117,7 +117,7 @@
 }
 .nutrition-screen .nh-ring-lg .readout-l { font-size: 30px; color: var(--cyan); line-height: 1.02; }
 .nutrition-screen .nh-ring-sm b { font: 600 17px var(--mono); color: var(--text); }
-.nutrition-screen .nh-ring-sm .hud-label { font-size: 7px; margin-top: 1px; }
+.nutrition-screen .nh-ring-sm .hud-label { font-size: 14px; margin-top: 1px; }
 .nutrition-screen .nh-macro-rings { display: flex; justify-content: center; gap: 14px; }
 
 /* ── Apple Watch burn (under the calorie ring) ─────────────────────────────── */
@@ -131,7 +131,7 @@
 }
 .nutrition-screen .nh-burn-row b { font: 600 15px var(--mono); color: var(--text); }
 .nutrition-screen .nh-burn-net {
-  margin-top: 3px; font-size: 10px; letter-spacing: .05em; color: var(--muted);
+  margin-top: 3px; font-size: 14px; letter-spacing: 0; color: var(--muted);
 }
 
 /* ── SCORE + STREAK ───────────────────────────────────────────────────────── */
@@ -143,10 +143,10 @@
 .nutrition-screen .nh-grade[data-grade="B"] { color: var(--online); text-shadow: 0 0 18px rgba(55,217,160,.4); }
 .nutrition-screen .nh-grade[data-grade="C"] { color: var(--warn); text-shadow: 0 0 18px rgba(243,169,60,.4); }
 .nutrition-screen .nh-grade[data-grade="D"] { color: var(--alert); text-shadow: 0 0 18px rgba(255,77,109,.4); }
-.nutrition-screen .nh-score-sub { font: 500 12px var(--mono); color: var(--text); letter-spacing: .02em; }
+.nutrition-screen .nh-score-sub { font: 500 14px var(--mono); color: var(--text); letter-spacing: 0; }
 .nutrition-screen .nh-streak {
-  margin-top: auto; padding-top: 10px; font: 600 11px var(--mono);
-  letter-spacing: .04em; color: var(--cyan);
+  margin-top: auto; padding-top: 10px; font: 600 14px var(--mono);
+  letter-spacing: 0; color: var(--cyan);
 }
 .nutrition-screen .nh-streak:empty { display: none; }
 
@@ -164,7 +164,7 @@
   flex: 0 0 auto; cursor: pointer; white-space: nowrap;
   padding: 6px 12px; border-radius: var(--r-pill);
   background: var(--panel-2); border: 1px solid var(--line);
-  color: var(--text); font: 500 11px var(--mono); letter-spacing: .03em;
+  color: var(--text); font: 500 14px var(--mono); letter-spacing: 0;
   transition: border-color .2s ease, color .2s ease;
 }
 .nutrition-screen .nh-pill:hover { border-color: var(--cyan); color: var(--cyan); }
@@ -181,7 +181,7 @@
 .nutrition-screen .nh-tab {
   flex: 1; padding: 8px 0; cursor: pointer;
   background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-md);
-  color: var(--muted); font: 600 10px var(--mono); letter-spacing: .12em; text-transform: uppercase;
+  color: var(--muted); font: 600 14px var(--mono); letter-spacing: 0; text-transform: none;
   transition: color .2s ease, border-color .2s ease;
 }
 .nutrition-screen .nh-tab:hover { color: var(--text); border-color: var(--cyan); }
@@ -203,14 +203,14 @@
 .nutrition-screen .nh-sug {
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
   padding: 7px 8px; cursor: pointer; border-radius: 4px;
-  font: 500 12px var(--mono); letter-spacing: .03em;
+  font: 500 14px var(--mono); letter-spacing: 0;
 }
 .nutrition-screen .nh-sug:hover { background: var(--panel-3); }
 .nutrition-screen .nh-sug-name { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nutrition-screen .nh-sug-macros { color: var(--text-dim); white-space: nowrap; }
 .nutrition-screen .nh-sug-badge {
   margin-left: 6px; padding: 1px 5px; border-radius: var(--r-pill);
-  font-size: 8px; letter-spacing: .1em; color: var(--void); background: var(--online);
+  font-size: 14px; letter-spacing: 0; color: var(--void); background: var(--online);
 }
 
 .nutrition-screen .nh-barcode-box { margin-top: 2px; }
@@ -229,14 +229,14 @@
 .nutrition-screen .nh-portion-row .nh-unit[hidden] { display: none; }
 /* Converted-grams readout: "= 41g" (neutral) or "~41g (estimated)" (--warn). */
 .nutrition-screen .nh-grams-readout {
-  font: 600 11px var(--mono); letter-spacing: .08em; color: var(--cyan);
+  font: 600 14px var(--mono); letter-spacing: 0; color: var(--cyan);
   padding: 0 2px; margin-top: -2px;
 }
 .nutrition-screen .nh-grams-readout.nh-grams-est { color: var(--warn); }
 
 /* Quick-add optional macros */
 .nutrition-screen .nh-q-macros summary {
-  cursor: pointer; font: 500 10px var(--mono); letter-spacing: .1em; text-transform: uppercase;
+  cursor: pointer; font: 500 14px var(--mono); letter-spacing: 0; text-transform: none;
   color: var(--muted); padding: 4px 0; list-style: none;
 }
 .nutrition-screen .nh-q-macros summary::-webkit-details-marker { display: none; }
@@ -254,18 +254,18 @@
 }
 .nutrition-screen .nh-save-tpl {
   background: none; border: none; cursor: pointer; padding: 0 2px;
-  color: var(--text-dim); font-size: 13px; line-height: 1; transition: color .2s ease;
+  color: var(--text-dim); font-size: 14px; line-height: 1; transition: color .2s ease;
 }
 .nutrition-screen .nh-save-tpl:hover { color: var(--cyan); }
 .nutrition-screen .nh-meal {
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
-  font: 500 12px var(--mono); letter-spacing: .03em;
+  font: 500 14px var(--mono); letter-spacing: 0;
 }
 .nutrition-screen .nh-meal .nm-name { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
 .nutrition-screen .nh-meal .nm-macros { color: var(--text-dim); white-space: nowrap; }
 /* Serving note (e.g. "0.5 cup") — quiet, inline after the food name. */
 .nutrition-screen .nh-meal .nm-serving {
-  color: var(--muted); font: 500 10px var(--mono); margin-left: 6px; white-space: nowrap;
+  color: var(--muted); font: 500 14px var(--mono); margin-left: 6px; white-space: nowrap;
 }
 .nutrition-screen .nh-undo {
   background: none; border: none; cursor: pointer; padding: 0 2px;
@@ -274,7 +274,7 @@
 .nutrition-screen .nh-undo:hover { color: var(--red); }
 .nutrition-screen .nh-del {
   background: none; border: none; cursor: pointer; padding: 0 2px;
-  color: var(--muted); font-size: 13px; line-height: 1; opacity: .6;
+  color: var(--muted); font-size: 14px; line-height: 1; opacity: .6;
   transition: opacity .2s ease, color .2s ease;
 }
 .nutrition-screen .nh-del:hover { opacity: 1; color: var(--red); }
@@ -307,13 +307,13 @@
 }
 .nutrition-screen .nh-modal-close:hover { color: var(--cyan); }
 .nutrition-screen .nh-modal-title {
-  color: var(--cyan); font: 600 13px var(--mono); letter-spacing: .1em; text-transform: uppercase;
+  color: var(--cyan); font: 600 14px var(--mono); letter-spacing: 0; text-transform: none;
 }
-.nutrition-screen .nh-modal-sub { color: var(--text-dim); font: 500 11px var(--mono); letter-spacing: .04em; }
+.nutrition-screen .nh-modal-sub { color: var(--text-dim); font: 500 14px var(--mono); letter-spacing: 0; }
 .nutrition-screen .nh-copy-list { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .nutrition-screen .nh-copy-item label {
   display: flex; align-items: center; gap: 8px; cursor: pointer;
-  font: 500 12px var(--mono); letter-spacing: .03em;
+  font: 500 14px var(--mono); letter-spacing: 0;
 }
 .nutrition-screen .nh-copy-item .nm-name { color: var(--text); flex: 1; }
 .nutrition-screen .nh-copy-item .nm-macros { color: var(--text-dim); white-space: nowrap; }
@@ -323,7 +323,7 @@
 /* ── Insights ─────────────────────────────────────────────────────────────── */
 .nutrition-screen .nh-insights { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .nutrition-screen .nh-insights li {
-  font: 500 12px var(--mono); letter-spacing: .02em; color: var(--text);
+  font: 500 14px var(--mono); letter-spacing: 0; color: var(--text);
   padding-left: 14px; position: relative;
 }
 .nutrition-screen .nh-insights li::before {
@@ -353,15 +353,15 @@
 /* ── Provenance badge + meal-linked water (nutrition expansion v2) ──────────── */
 .nutrition-screen .nh-meal .nm-src {
   margin-left: 6px; padding: 1px 5px; border-radius: 4px;
-  font: 600 8px var(--mono); letter-spacing: .1em; text-transform: uppercase;
+  font: 600 14px var(--mono); letter-spacing: 0; text-transform: none;
   color: var(--text-dim); border: 1px solid var(--line); vertical-align: middle;
 }
 .nutrition-screen .nh-meal .nm-water {
-  color: var(--cyan); font: 500 10px var(--mono); white-space: nowrap; margin-left: 4px;
+  color: var(--cyan); font: 500 14px var(--mono); white-space: nowrap; margin-left: 4px;
 }
 .nutrition-screen .nh-water-btn {
   background: none; border: none; cursor: pointer; padding: 0 2px;
-  font-size: 12px; line-height: 1; opacity: .6; transition: opacity .2s ease;
+  font-size: 14px; line-height: 1; opacity: .6; transition: opacity .2s ease;
 }
 .nutrition-screen .nh-water-btn:hover { opacity: 1; }
 .nutrition-screen .nh-water-choices { display: flex; gap: 8px; margin-top: 12px; }
@@ -379,9 +379,9 @@
 .nutrition-screen .nh-prep-head {
   display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
 }
-.nutrition-screen .nh-prep-name { color: var(--text); font: 600 13px var(--mono); letter-spacing: .03em; }
-.nutrition-screen .nh-prep-remain { color: var(--cyan); font: 600 10px var(--mono); letter-spacing: .06em; white-space: nowrap; }
-.nutrition-screen .nh-prep-macros { color: var(--text-dim); font: 500 11px var(--mono); letter-spacing: .02em; margin-top: 4px; }
+.nutrition-screen .nh-prep-name { color: var(--text); font: 600 14px var(--mono); letter-spacing: 0; }
+.nutrition-screen .nh-prep-remain { color: var(--cyan); font: 600 14px var(--mono); letter-spacing: 0; white-space: nowrap; }
+.nutrition-screen .nh-prep-macros { color: var(--text-dim); font: 500 14px var(--mono); letter-spacing: 0; margin-top: 4px; }
 .nutrition-screen .nh-prep-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .nutrition-screen .nh-prep-actions .btn { flex: 1; }
 .nutrition-screen .nh-prep-actions .btn:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
@@ -391,9 +391,9 @@
 .nutrition-screen .nh-prep-item-row {
   display: grid; grid-template-columns: 1fr 44px 44px 44px 56px 20px; gap: 5px; align-items: center;
 }
-.nutrition-screen .nh-prep-item-row .nutri-input { padding: 6px 6px; font-size: 11px; }
+.nutrition-screen .nh-prep-item-row .nutri-input { padding: 6px 6px; font-size: 14px; }
 .nutrition-screen .nh-prep-totals {
-  color: var(--cyan); font: 500 11px var(--mono); letter-spacing: .02em; min-height: 16px; margin: 6px 0;
+  color: var(--cyan); font: 500 14px var(--mono); letter-spacing: 0; min-height: 16px; margin: 6px 0;
 }
 .nutrition-screen .nh-prep-panel .card-head { display: flex; justify-content: space-between; align-items: center; }
 

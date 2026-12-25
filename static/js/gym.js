@@ -380,7 +380,7 @@ function renderQuickStart(sessions) {
       const up = r.day_type === nextType;
       const b = el("button", "qs-btn" + (up ? " up-next" : ""));
       b.innerHTML = `<span>${esc(r.name)}<br><span class="qs-meta">${esc(r.description||"")}</span></span>
-        ${up ? '<span class="qs-badge">UP NEXT</span>' : '<span class="qs-meta">Start ▶</span>'}`;
+        ${up ? '<span class="qs-badge">Up next</span>' : '<span class="qs-meta">Start ▶</span>'}`;
       b.addEventListener("click", () => { switchTab("workout"); startRoutine(r.id); });
       wrap.appendChild(b);
     } else if (slot.kind === "cardio") {
@@ -708,7 +708,7 @@ function renderRoutinePicker() {
         const target = targets[r.id] || estimateRoutineMinutes(full);
         const up = r.day_type === nextType;
         const card = el("div", "routine-card sci-fi-panel" + (up ? " up-next" : ""));
-        card.innerHTML = `${up ? '<span class="rc-badge">UP NEXT</span>' : ""}
+        card.innerHTML = `${up ? '<span class="rc-badge">Up next</span>' : ""}
           <div class="rc-name">${esc(r.name)}</div>
           <div class="rc-desc">${esc(r.description || "")}</div>
           <div class="rc-meta"><span><b>${exCount}</b> exercises</span>

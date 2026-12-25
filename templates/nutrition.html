@@ -13,7 +13,6 @@
 <link id="theme-css" rel="stylesheet" href="{{ url_for('static', filename='css/themes/' + ui_theme + '.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/nutrition.css') }}">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
-<script src="{{ url_for('static', filename='js/decode.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/sounds.js') }}" defer></script>
 </head>
 <body class="nutrition-body">
@@ -23,7 +22,7 @@
 
 <main class="nutrition-screen" id="nutrition-screen">
   <header class="nutrition-head">
-    <h1 class="screen-title" data-decode>Nutrition</h1>
+    <h1 class="screen-title" data-decode>Fuel</h1>
     <p class="screen-sub">Fuel • Log • Hit your macros</p>
   </header>
 
@@ -37,11 +36,11 @@
   <div class="nutrition-layout">
     <!-- ── WEEK STRIP: 7 days × 4 mini-bars (kcal/P/C/F vs goal) ─────────── -->
     <section class="card sci-fi-panel nh-week-panel">
-      <div class="hud-label nh-section-label">THIS WEEK</div>
+      <div class="hud-label nh-section-label">This week</div>
       <div class="nh-week" id="nh-week" role="group" aria-label="Week overview"></div>
       <div class="nh-week-legend">
-        <span class="nh-lg nh-lg-1">KCAL</span><span class="nh-lg nh-lg-2">PROTEIN</span>
-        <span class="nh-lg nh-lg-3">CARBS</span><span class="nh-lg nh-lg-4">FAT</span>
+        <span class="nh-lg nh-lg-1">Calories</span><span class="nh-lg nh-lg-2">Protein</span>
+        <span class="nh-lg nh-lg-3">Carbs</span><span class="nh-lg nh-lg-4">Fat</span>
       </div>
     </section>
 
@@ -62,7 +61,7 @@
             </svg>
             <div class="nh-ring-center">
               <div class="readout-l val-live" id="nh-cals-left">0</div>
-              <div class="hud-label">KCAL LEFT</div>
+              <div class="hud-label">kcal left</div>
             </div>
           </div>
           <!-- Apple Watch burn. Hidden entirely until the watch has synced
@@ -70,7 +69,7 @@
                wrong one; absent data should look absent. -->
           <div class="nh-burn" id="nh-burn" hidden>
             <div class="nh-burn-row">
-              <span class="hud-label">BURNED · WATCH</span>
+              <span class="hud-label">burned</span>
               <b class="mono" id="nh-burn-val">—</b>
             </div>
             <div class="nh-burn-net mono" id="nh-burn-net"></div>
@@ -82,7 +81,7 @@
                 <circle class="nh-ring-fill nh-ring-protein" id="nh-protein-ring" cx="40" cy="40" r="32"></circle>
               </svg>
               <div class="nh-ring-center">
-                <b id="nh-protein-left">0</b><span class="hud-label">P LEFT</span>
+                <b id="nh-protein-left">0</b><span class="hud-label">protein</span>
               </div>
             </div>
             <div class="nh-ring nh-ring-sm">
@@ -91,7 +90,7 @@
                 <circle class="nh-ring-fill nh-ring-carbs" id="nh-carbs-ring" cx="40" cy="40" r="32"></circle>
               </svg>
               <div class="nh-ring-center">
-                <b id="nh-carbs-left">0</b><span class="hud-label">C LEFT</span>
+                <b id="nh-carbs-left">0</b><span class="hud-label">carbs</span>
               </div>
             </div>
             <div class="nh-ring nh-ring-sm">
@@ -100,7 +99,7 @@
                 <circle class="nh-ring-fill nh-ring-fat" id="nh-fat-ring" cx="40" cy="40" r="32"></circle>
               </svg>
               <div class="nh-ring-center">
-                <b id="nh-fat-left">0</b><span class="hud-label">F LEFT</span>
+                <b id="nh-fat-left">0</b><span class="hud-label">fat</span>
               </div>
             </div>
           </div>
@@ -108,14 +107,14 @@
 
         <!-- VIEW 2 — BALANCE (30-day intake vs goal line) -->
         <div class="nh-hero-view" data-hero-view="balance" hidden>
-          <div class="hud-label nh-section-label">ENERGY BALANCE · 30D</div>
+          <div class="hud-label nh-section-label">Energy balance · 30d</div>
           <div class="nh-chart-wrap"><canvas id="nh-balance-chart" height="200"></canvas></div>
         </div>
       </section>
 
       <!-- ── SCORE + STREAK ──────────────────────────────────────────────── -->
       <section class="card sci-fi-panel nh-score">
-        <div class="hud-label nh-section-label">DAY SCORE</div>
+        <div class="hud-label nh-section-label">Day score</div>
         <div class="nh-grade" id="nh-grade" data-grade="">–</div>
         <div class="nh-score-sub" id="nh-score-sub">No data yet.</div>
         <div class="nh-streak" id="nh-streak"></div>
@@ -124,7 +123,7 @@
 
     <!-- ── TRENDS (7-day P/C/F line) ────────────────────────────────────── -->
     <section class="card sci-fi-panel nh-trends-panel">
-      <div class="hud-label nh-section-label">7-DAY TRENDS</div>
+      <div class="hud-label nh-section-label">Last 7 days</div>
       <div class="nh-chart-wrap"><canvas id="nh-trends-chart" height="220"></canvas></div>
     </section>
 
@@ -138,8 +137,8 @@
         </div>
 
         <div class="nh-tabs" role="tablist">
-          <button type="button" class="nh-tab active" data-nh-tab="search" role="tab">SEARCH</button>
-          <button type="button" class="nh-tab" data-nh-tab="quick" role="tab">QUICK-ADD</button>
+          <button type="button" class="nh-tab active" data-nh-tab="search" role="tab">Search</button>
+          <button type="button" class="nh-tab" data-nh-tab="quick" role="tab">Quick-add</button>
         </div>
 
         <!-- SEARCH pane -->
@@ -216,7 +215,7 @@
 
     <!-- ── INSIGHTS (rule-based, honest) ─────────────────────────────────── -->
     <section class="card sci-fi-panel nh-insights-panel">
-      <div class="hud-label nh-section-label">INSIGHTS</div>
+      <div class="hud-label nh-section-label">Insights</div>
       <ul class="nh-insights" id="nh-insights"></ul>
     </section>
   </div>
@@ -242,8 +241,8 @@
       <div class="nh-modal-title" id="nh-prep-title">New meal prep</div>
       <div class="nh-modal-sub">Log a batch cook once, then log portions on any day.</div>
       <input type="text" class="nutri-input" id="nh-prep-name" maxlength="80" placeholder="NAME (e.g. Chicken rice batch)">
-      <label class="nh-goal-field"><span class="hud-label">PORTIONS</span><input type="number" class="nutri-input" id="nh-prep-portions" min="1" step="1" value="4"></label>
-      <div class="hud-label nh-section-label">INGREDIENTS</div>
+      <label class="nh-goal-field"><span class="hud-label">Portions</span><input type="number" class="nutri-input" id="nh-prep-portions" min="1" step="1" value="4"></label>
+      <div class="hud-label nh-section-label">Ingredients</div>
       <div class="nh-prep-items" id="nh-prep-items"></div>
       <button type="button" class="btn btn-ghost" id="nh-prep-add-item">+ ingredient</button>
       <div class="nh-prep-totals" id="nh-prep-totals"></div>
@@ -258,7 +257,7 @@
       <button type="button" class="nh-modal-close" id="nh-prep-use-close" aria-label="Close">×</button>
       <div class="nh-modal-title" id="nh-prep-use-title">Log portions</div>
       <div class="nh-modal-sub" id="nh-prep-use-sub">How many portions did you eat?</div>
-      <label class="nh-goal-field"><span class="hud-label">PORTIONS</span><input type="number" class="nutri-input" id="nh-prep-use-count" min="1" step="1" value="1"></label>
+      <label class="nh-goal-field"><span class="hud-label">Portions</span><input type="number" class="nutri-input" id="nh-prep-use-count" min="1" step="1" value="1"></label>
       <button type="button" class="btn btn-grad" id="nh-prep-use-ok">Log to today</button>
       <div class="nutri-err" id="nh-prep-use-err" role="alert"></div>
     </div>
@@ -283,7 +282,7 @@
       <label class="nh-goal-field"><span class="hud-label">PROTEIN (G)</span><input type="number" class="nutri-input" id="nh-goal-protein" min="0" step="1"></label>
       <label class="nh-goal-field"><span class="hud-label">CARBS (G)</span><input type="number" class="nutri-input" id="nh-goal-carbs" min="0" step="1"></label>
       <label class="nh-goal-field"><span class="hud-label">FAT (G)</span><input type="number" class="nutri-input" id="nh-goal-fat" min="0" step="1"></label>
-      <label class="nh-goal-field"><span class="hud-label">CALORIES</span><input type="number" class="nutri-input" id="nh-goal-cals" min="0" step="1"></label>
+      <label class="nh-goal-field"><span class="hud-label">Calories</span><input type="number" class="nutri-input" id="nh-goal-cals" min="0" step="1"></label>
       <button type="button" class="btn btn-grad" id="nh-goals-save">Save goals</button>
       <div class="nutri-err" id="nh-goals-err" role="alert"></div>
     </div>

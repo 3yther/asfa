@@ -68,7 +68,6 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/gym.css') }}">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script src="{{ url_for('static', filename='js/decode.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/sounds.js') }}" defer></script>
 </head>
 <body class="gym-body">
@@ -80,7 +79,7 @@
   <header class="gym-head">
     <h1 class="screen-title" data-decode>Iron Log</h1>
     <p class="screen-sub">Train • Rank up • Overload</p>
-    <a class="hud-chip chip-btn" href="/gym/plan" style="margin-top:10px">◈ WORKOUT PLAN</a>
+    <a class="plan-link" href="/gym/plan">Workout plan</a>
     <button class="gym-settings-btn" id="gym-settings-btn" title="Settings" aria-label="Gym settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2.4" fill="var(--panel-2)"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2.4" fill="var(--panel-2)"/></svg></button>
   </header>
 
@@ -140,11 +139,11 @@
         <div class="bodygraph-left">
           <div class="bodygraph-views">
             <div class="bodygraph-view">
-              <div class="bg-view-label">FRONT</div>
+              <div class="bg-view-label">Front</div>
               <div class="bg-svg-holder" id="bodygraph-front"><!-- SVG injected by JS --></div>
             </div>
             <div class="bodygraph-view">
-              <div class="bg-view-label">BACK</div>
+              <div class="bg-view-label">Back</div>
               <div class="bg-svg-holder" id="bodygraph-back"><!-- SVG injected by JS --></div>
             </div>
           </div>
@@ -462,7 +461,7 @@
 <!-- ── AI Trainer panel (bottom-LEFT, clears the bottom-right rest timer) ── -->
 <div id="trainer-panel" class="trainer-panel" hidden>
   <div class="trainer-head" id="trainer-head">
-    <span class="trainer-title">ASK TRAINER</span>
+    <span class="trainer-title">Ask trainer</span>
     <button class="trainer-toggle" id="trainer-collapse" aria-label="Collapse">▾</button>
   </div>
   <div class="trainer-body" id="trainer-body">

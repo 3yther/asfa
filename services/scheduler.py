@@ -498,7 +498,12 @@ def start_scheduler():
     _safe_add(sched, supplement_reminder, "cron", hour=9, minute=0, misfire_grace_time=60)
     _safe_add(sched, supplement_reminder, "cron", hour=20, minute=0, misfire_grace_time=60)
     _safe_add(sched, water_check, "interval", minutes=30)
-    _safe_add(sched, poll_bot_trades, "interval", minutes=5)
+    # The trading services were hosted on Railway and are gone; polling them only filled the log.
+    if os.environ.get("BOTS_ENABLED", "1") == "1":
+        _safe_add(sched, poll_bot_trades, "interval", minutes=5)
+    from services.crew import tick as crew_tick
+    _safe_add(sched, crew_tick, "interval", minutes=10, id="crew_tick",
+              next_run_time=datetime.now() + timedelta(seconds=40), max_instances=1, coalesce=True)
     _safe_add(sched, weekly_review, "cron", day_of_week="sun", hour=18, minute=0,
               misfire_grace_time=60)
     # Tier 3 Part 5 — weekly Telegram digest, Sunday 18:00 Europe/London. Explicit

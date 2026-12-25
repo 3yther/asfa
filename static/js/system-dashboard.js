@@ -10,6 +10,8 @@
   function colorFor(status) { return COLORS[status] || "var(--muted)"; }
 
   // Server strings here include raw exception text — escape everything.
+  // Some of these panels moved to the Agents screen; a missing one is simply skipped.
+  const slot = (id) => document.getElementById(id) || {};
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g,
       (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -26,27 +28,27 @@
     const statusColor = colorFor(health.status);
     const db = health.database || {};
     const dbColor = colorFor(db.status);
-    document.getElementById("system-health-container").innerHTML = `
+    slot("system-health-container").innerHTML = `
       <div style="font-size:24px;font-weight:700;color:${statusColor};">● ${esc(String(health.status).toUpperCase())}</div>
-      <p style="font-size:12px;color:var(--muted);">Last checked: ${new Date(health.timestamp).toLocaleTimeString()}</p>
+      <p style="font-size:14px;color:var(--muted);">Last checked: ${new Date(health.timestamp).toLocaleTimeString()}</p>
       <p style="color:${dbColor};">Database: ${esc(db.status || "?")}${db.error ? " — " + esc(db.error) : ""}</p>
-      <p style="font-size:12px;color:var(--muted);">${db.agents_tracked != null ? esc(db.agents_tracked) + " agents tracked" : ""}</p>
+      <p style="font-size:14px;color:var(--muted);">${db.agents_tracked != null ? esc(db.agents_tracked) + " agents tracked" : ""}</p>
     `;
 
     // ── Backups ──────────────────────────────────────────────────────────
     const bk = health.backups || {};
-    document.getElementById("backup-status").innerHTML = `
+    slot("backup-status").innerHTML = `
       <p style="color:${colorFor(bk.status)};">${esc(bk.message || bk.status || "unknown")}</p>
-      <p style="font-size:12px;color:var(--muted);">Last: ${esc(bk.last_backup || "Never")}</p>
+      <p style="font-size:14px;color:var(--muted);">Last: ${esc(bk.last_backup || "Never")}</p>
     `;
 
     // ── Scheduled jobs ───────────────────────────────────────────────────
     const jobs = health.scheduled_jobs || {};
     const missing = (jobs.missing && jobs.missing.length)
-      ? `<p style="font-size:12px;color:${COLORS.critical};">Missing: ${esc(jobs.missing.join(", "))}</p>` : "";
-    document.getElementById("scheduled-jobs").innerHTML = `
+      ? `<p style="font-size:14px;color:${COLORS.critical};">Missing: ${esc(jobs.missing.join(", "))}</p>` : "";
+    slot("scheduled-jobs").innerHTML = `
       <p style="color:${colorFor(jobs.status)};">${Number(jobs.total_jobs) || 0} jobs scheduled</p>
-      <p style="font-size:12px;color:var(--muted);">${esc(jobs.message || "")}</p>
+      <p style="font-size:14px;color:var(--muted);">${esc(jobs.message || "")}</p>
       ${missing}
     `;
 
@@ -55,7 +57,7 @@
     const lines = [];
     (agents.critical || []).forEach(a => lines.push(`<p style="color:${COLORS.critical};">❌ ${esc(a)}</p>`));
     (agents.warnings || []).forEach(a => lines.push(`<p style="color:${COLORS.warning};">⚠ ${esc(a)}</p>`));
-    document.getElementById("critical-alerts").innerHTML =
+    slot("critical-alerts").innerHTML =
       lines.length ? lines.join("") : `<p style="color:${COLORS.healthy};">✓ All agents healthy</p>`;
 
     // ── External integrations ────────────────────────────────────────────
@@ -64,14 +66,14 @@
       const color = status === "configured" ? COLORS.healthy : COLORS.warning;
       return `<p style="color:${color};">${esc(api)}: ${esc(status)}</p>`;
     }).join("");
-    document.getElementById("external-apis").innerHTML = apisHtml || "<p>No integrations checked</p>";
+    slot("external-apis").innerHTML = apisHtml || "<p>No integrations checked</p>";
   }
 
   function loadSystemHealth() {
     apiGet("/api/system/health/full")
       .then(renderHealthDashboard)
       .catch(e => {
-        document.getElementById("system-health-container").innerHTML =
+        slot("system-health-container").innerHTML =
           `<p style="color:${COLORS.critical};">Error: ${esc(e.message || e)}</p>`;
       })
       .finally(() => setTimeout(loadSystemHealth, 30000));
@@ -146,7 +148,7 @@
       ? `Simulated: ${esc(SIM_FMT.format(new Date(state.simulated_time)))}`
       : "Using real time (Europe/London)";
     container.innerHTML = `
-      <p style="font-size:12px;color:${DIM};margin:0;">Real time (Europe/London)</p>
+      <p style="font-size:14px;color:${DIM};margin:0;">Real time (Europe/London)</p>
       <div id="clk-real" style="font-size:20px;font-weight:700;color:${GREEN};margin:2px 0 10px;">—</div>
       <p style="font-weight:600;color:${statusColor};margin:0 0 10px;">${sim ? "◉" : "●"} ${statusText}</p>
       <input type="datetime-local" id="clk-input" value="${inputValue(state.simulated_time)}"
@@ -158,7 +160,7 @@
         <button id="clk-reset" style="flex:1;min-width:110px;background:var(--surface-inset);color:${GREEN};
           border:1px solid ${GREEN};border-radius:6px;padding:8px;cursor:pointer;font-family:inherit;">Reset to Now</button>
       </div>
-      <p id="clk-msg" style="font-size:12px;color:${DIM};min-height:1em;margin:8px 0 0;"></p>
+      <p id="clk-msg" style="font-size:14px;color:${DIM};min-height:1em;margin:8px 0 0;"></p>
     `;
 
     document.getElementById("clk-set").onclick = onSet;
@@ -272,7 +274,7 @@
   function row(label, controlHtml) {
     return `<div style="display:flex;align-items:center;justify-content:space-between;
       gap:12px;padding:7px 0;border-bottom:1px solid var(--line);">
-      <span style="color:var(--text);font-size:13px;">${esc(label)}</span>
+      <span style="color:var(--text);font-size:14px;">${esc(label)}</span>
       <span>${controlHtml}</span></div>`;
   }
   function toggle(id, on) {
@@ -280,9 +282,9 @@
       style="width:18px;height:18px;accent-color:${CYAN};cursor:pointer;">`;
   }
   const inputStyle = `background:var(--panel-2);color:var(--text);border:1px solid var(--line-bright);border-radius:6px;
-    padding:6px 8px;font-family:inherit;font-size:13px;`;
+    padding:6px 8px;font-family:inherit;font-size:14px;`;
   const btnStyle = (c) => `background:var(--surface-inset);color:${c};border:1px solid ${c};border-radius:6px;
-    padding:8px 12px;cursor:pointer;font-family:inherit;font-size:13px;`;
+    padding:8px 12px;cursor:pointer;font-family:inherit;font-size:14px;`;
 
   // ── Display & Preferences ───────────────────────────────────────────────────
   // Entrance theme: what plays on login. Saves immediately on change (the
@@ -304,8 +306,8 @@
     function render(current) {
       container.innerHTML = `
         <fieldset style="border:none;margin:0;padding:7px 0;">
-          <legend style="color:var(--text);font-size:13px;padding:0;margin-bottom:2px;">Entrance Theme</legend>
-          <span style="color:${DIM};font-size:12px;display:block;margin-bottom:10px;"
+          <legend style="color:var(--text);font-size:14px;padding:0;margin-bottom:2px;">Entrance Theme</legend>
+          <span style="color:${DIM};font-size:14px;display:block;margin-bottom:10px;"
                 title="This will apply on your next login">Applies on your next login</span>
           ${THEMES.map(([value, label, desc]) => `
             <label style="display:flex;align-items:flex-start;gap:9px;padding:6px 0;cursor:pointer;">
@@ -313,10 +315,10 @@
                      ${value === current ? "checked" : ""}
                      style="margin-top:3px;width:16px;height:16px;accent-color:${CYAN};cursor:pointer;">
               <span>
-                <span style="color:var(--text);font-size:13px;">${esc(label)}</span>
-                <span style="color:${DIM};font-size:12px;"> — ${esc(desc)}</span>
+                <span style="color:var(--text);font-size:14px;">${esc(label)}</span>
+                <span style="color:${DIM};font-size:14px;"> — ${esc(desc)}</span>
                 ${value === current
-                  ? `<span style="color:${GREEN};font-size:11px;margin-left:6px;">Active (next login)</span>`
+                  ? `<span style="color:${GREEN};font-size:14px;margin-left:6px;">Active (next login)</span>`
                   : ""}
               </span>
             </label>`).join("")}
@@ -379,14 +381,14 @@
         ${row("Quiet hours", toggle("ntf-quiet-enabled", p.quiet_hours_enabled))}
         <div id="ntf-quiet-times" style="display:${p.quiet_hours_enabled ? "flex" : "none"};
           gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);">
-          <span style="color:${DIM};font-size:12px;">From</span>
+          <span style="color:${DIM};font-size:14px;">From</span>
           <input type="time" id="ntf-quiet-start" value="${esc(p.quiet_hours_start)}" style="${inputStyle}">
-          <span style="color:${DIM};font-size:12px;">to</span>
+          <span style="color:${DIM};font-size:14px;">to</span>
           <input type="time" id="ntf-quiet-end" value="${esc(p.quiet_hours_end)}" style="${inputStyle}">
         </div>
         ${row("Telegram notifications", toggle("ntf-telegram", p.telegram_notifications))}
         ${row("Job alerts", toggle("ntf-job-alerts", p.job_alerts_enabled))}
-        <p style="color:${DIM};font-size:12px;margin:12px 0 4px;">Alert types</p>
+        <p style="color:${DIM};font-size:14px;margin:12px 0 4px;">Alert types</p>
         ${ALERTS.map(([k, label]) => row(label, toggle("ntf-" + k, p[k]))).join("")}
         <button id="ntf-save" style="${btnStyle(CYAN)}margin-top:14px;width:100%;">Save Preferences</button>
       `;
@@ -451,14 +453,14 @@
       container.innerHTML = sessions.map((s) => `
         <div style="padding:9px 0;border-bottom:1px solid var(--line);">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <span style="color:var(--text);font-size:13px;font-weight:600;">${esc(s.ip)}</span>
+            <span style="color:var(--text);font-size:14px;font-weight:600;">${esc(s.ip)}</span>
             ${s.is_current
               ? `<span style="color:${GREEN};border:1px solid ${GREEN};border-radius:4px;
-                   padding:2px 7px;font-size:11px;">This device</span>`
+                   padding:2px 7px;font-size:14px;">This device</span>`
               : `<button data-revoke="${s.session_id}" style="${btnStyle(RED)}padding:4px 10px;">Log out</button>`}
           </div>
-          <p style="color:${DIM};font-size:12px;margin:4px 0 0;">${esc(shortUA(s.user_agent))}</p>
-          <p style="color:${DIM};font-size:11px;margin:2px 0 0;">
+          <p style="color:${DIM};font-size:14px;margin:4px 0 0;">${esc(shortUA(s.user_agent))}</p>
+          <p style="color:${DIM};font-size:14px;margin:2px 0 0;">
             Signed in ${when(s.created_at)} · Last active ${when(s.last_activity)}</p>
         </div>`).join("");
 
@@ -493,7 +495,7 @@
     const container = document.getElementById("data-export-container");
     if (!container) return;
     container.innerHTML = `
-      <p style="color:${DIM};font-size:12px;margin:0 0 12px;">
+      <p style="color:${DIM};font-size:14px;margin:0 0 12px;">
         Download all logged gym, nutrition, steps, sleep and cardio data.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button id="exp-csv" style="${btnStyle(CYAN)}flex:1;min-width:120px;">Export as CSV</button>
@@ -566,16 +568,16 @@
             <div style="display:flex;justify-content:space-between;align-items:center;
                         gap:8px;padding:8px 0;border-bottom:1px solid var(--line);">
               <div>
-                <div style="color:var(--text);font-size:13px;font-weight:600;">${esc(k.name || "Watch key")}</div>
-                <div style="color:${DIM};font-size:11px;margin-top:2px;">
+                <div style="color:var(--text);font-size:14px;font-weight:600;">${esc(k.name || "Watch key")}</div>
+                <div style="color:${DIM};font-size:14px;margin-top:2px;">
                   ${esc(k.prefix || "")}… · created ${when(k.created_at)} · last used ${when(k.last_used_at)}</div>
               </div>
               <button data-revoke-key="${k.id}" style="${btnStyle(RED)}padding:4px 10px;">Revoke</button>
             </div>`).join("")
-        : `<p style="color:${DIM};font-size:12px;">No sync key yet.</p>`;
+        : `<p style="color:${DIM};font-size:14px;">No sync key yet.</p>`;
 
       container.innerHTML = `
-        <p style="color:${DIM};font-size:12px;margin:0 0 10px;">
+        <p style="color:${DIM};font-size:14px;margin:0 0 10px;">
           The token the iOS Shortcut uses to POST HealthKit data. It can write to
           <code>/api/health/sync</code> and read health metrics back — nothing else.
           Shown once at creation and stored only as a hash, so it cannot be
@@ -583,15 +585,15 @@
         ${rows}
         <div id="health-sync-new" style="display:none;margin-top:10px;padding:10px;
              border:1px solid ${GREEN};border-radius:6px;background:rgba(0,0,0,.25);">
-          <div style="color:${GREEN};font-size:11px;margin-bottom:6px;">
+          <div style="color:${GREEN};font-size:14px;margin-bottom:6px;">
             COPY THIS NOW — IT WILL NOT BE SHOWN AGAIN</div>
-          <code id="health-sync-token" style="word-break:break-all;font-size:12px;
+          <code id="health-sync-token" style="word-break:break-all;font-size:14px;
                 color:var(--text);display:block;"></code>
           <button id="health-sync-copy" style="${btnStyle(CYAN)}margin-top:8px;padding:4px 10px;">Copy</button>
         </div>
         <button id="health-sync-gen" style="${btnStyle(CYAN)}margin-top:10px;">
           Generate sync key</button>
-        <p style="color:${DIM};font-size:11px;margin:10px 0 0;">
+        <p style="color:${DIM};font-size:14px;margin:10px 0 0;">
           Setup steps: <code>docs/apple-watch-health-sync.md</code> in the repo.</p>`;
 
       const gen = document.getElementById("health-sync-gen");

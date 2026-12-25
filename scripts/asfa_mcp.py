@@ -118,8 +118,12 @@ def search_audit_log(query: str = "", limit: int = 20) -> list:
 
 @mcp.tool()
 def list_agents() -> list:
-    """All registered ASFA agents with their status."""
-    return db.get_agents()
+    """ASFA's agents: what each one does, and what it found last time it ran."""
+    from services import crew
+    return [{"id": a["id"], "name": a["name"], "job": a["job"], "state": a["state"],
+             "headline": (a["report"] or {}).get("headline"),
+             "findings": [" - ".join(filter(None, (x["t"], x["d"]))) for x in (a["report"] or {}).get("items", [])]}
+            for a in crew.view()["crew"]]
 
 
 # ── Write tools (token-guarded) ──────────────────────────────────────────────

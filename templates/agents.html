@@ -1,41 +1,22 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#000408">
-<title>ASFA // AGENTS</title>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#05080d"><title>ASFA // AGENTS</title>
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
-<link rel="mask-icon" href="{{ url_for('static', filename='favicon.svg') }}" color="#00d9ff">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <link id="theme-css" rel="stylesheet" href="{{ url_for('static', filename='css/themes/' + ui_theme + '.css') }}">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="{{ url_for('static', filename='js/decode.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/sounds.js') }}" defer></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/crew.css') }}">
 </head>
 <body>
-<canvas id="starfield-bg" style="position:fixed;inset:0;z-index:-1;pointer-events:none;"></canvas>
-
 {% include "nav.html" with context %}
-
-<main class="agents-screen">
-  <h1 class="screen-title" data-decode>Agents</h1>
-  <p class="screen-sub">Live status, energy &amp; health across the agent roster</p>
-
-  <!-- Heartbeat summary bar -->
-  <div id="heartbeat-summary" class="sci-fi-panel heartbeat-bar">
-    <div class="hb-item hb-fail">Loading agent heartbeat…</div>
-  </div>
-
-  <!-- Agent grid (cards injected by agents-dashboard.js) -->
-  <div id="agents-grid" class="agents-grid">
-    <div class="screen-empty sci-fi-panel">Initialising agents…</div>
-  </div>
+<main class="agents-screen crew">
+  <h1 class="screen-title">Agents</h1>
+  <p id="off" role="alert" hidden>ASFA isn’t answering. This page will catch up when it does.</p>
+  <section id="lead"><h2>Checking in…</h2><ul></ul><button id="all" type="button">Run everyone now</button></section>
+  <section><h2>Working for you</h2><div id="life"></div></section>
+  <section><h2>Looking after ASFA</h2><div id="house"></div></section>
 </main>
-
-<script src="{{ url_for('static', filename='js/agents-dashboard.js') }}" defer></script>
-<script src="/static/js/starfield.js" defer></script>
+<script src="{{ url_for('static', filename='js/agents.js') }}"></script>
 </body>
 </html>

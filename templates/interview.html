@@ -11,7 +11,6 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <link id="theme-css" rel="stylesheet" href="{{ url_for('static', filename='css/themes/' + ui_theme + '.css') }}">
-<script src="{{ url_for('static', filename='js/decode.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/sounds.js') }}" defer></script>
 <style>
   /* Interview Assistant — reuses ASFA's global design tokens from style.css
@@ -25,17 +24,17 @@
 
   .iv-head{text-align:center;margin-bottom:16px}
   .iv-head .screen-title{
-    font-size:1.9rem;letter-spacing:2px;
+    font-size:1.9rem;letter-spacing: 0;
     background:linear-gradient(135deg,var(--cyan),var(--purple));
     -webkit-background-clip:text;background-clip:text;color:transparent}
-  .iv-head .screen-sub{color:var(--muted);font-size:.82rem;letter-spacing:1px}
+  .iv-head .screen-sub{color:var(--muted);font-size:.82rem;letter-spacing: 0}
 
   /* ── Controls row: sub-tabs (gym-style) + actions ─────────────────────── */
   .iv-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
   .iv-tabs{display:flex;gap:6px;padding:6px;border-radius:12px;
     background:var(--panel);backdrop-filter:blur(18px);border:1px solid rgba(140,170,200,.08)}
   .iv-tab{min-height:40px;padding:8px 18px;border-radius:8px;cursor:pointer;
-    color:var(--muted);font:600 .82rem/1 'Inter',sans-serif;letter-spacing:.4px;
+    color:var(--muted);font:600 .82rem/1 'Inter',sans-serif;letter-spacing: 0;
     transition:all .2s ease}
   .iv-tab:hover{color:var(--text);background:rgba(0,217,255,.06)}
   .iv-tab.active{color:#001018;background:linear-gradient(135deg,var(--cyan),#37e0ff);
@@ -43,14 +42,14 @@
   .iv-actions{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
   .iv-app .spacer{display:none}
 
-  .iv-note{color:var(--text-dim);font:500 11px var(--mono);letter-spacing:.04em;
+  .iv-note{color:var(--text-dim);font:500 14px var(--mono);letter-spacing: 0;
     line-height:1.7;margin-bottom:14px;padding:0 4px}
 
   /* ── Panels ───────────────────────────────────────────────────────────── */
   .iv-screen .card{padding:0;margin-bottom:16px;overflow:hidden}
   .iv-col{display:flex;flex-direction:column;min-height:440px;
     max-height:calc(100vh - 250px)}
-  .iv-h2{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;
+  .iv-h2{font:500 14px var(--mono);letter-spacing: 0;text-transform: none;
     color:var(--text-dim);padding:16px 18px;border-bottom:1px solid rgba(140,170,200,.08)}
   .iv-scroll{flex:1;overflow-y:auto;padding:16px 18px}
   .iv-hidden{display:none!important}
@@ -59,24 +58,24 @@
   .iv-qa{margin-bottom:16px;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;
     background:var(--panel-2)}
   .iv-qa .q{background:rgba(0,217,255,.06);border-left:3px solid var(--cyan);
-    padding:11px 14px;font:600 13px var(--sans);color:var(--text);letter-spacing:.01em}
-  .iv-qa .a{padding:13px 14px;font:400 13.5px/1.65 var(--sans);color:var(--text);white-space:pre-wrap}
+    padding:11px 14px;font:600 14px var(--sans);color:var(--text);letter-spacing: 0}
+  .iv-qa .a{padding:13px 14px;font:400 14px/1.65 var(--sans);color:var(--text);white-space:pre-wrap}
   .iv-qa .a.type::after{content:'\2588';color:var(--cyan);animation:iv-b .8s step-end infinite}
   @keyframes iv-b{50%{opacity:0}}
   .iv-stars{padding:0 14px 12px;display:flex;gap:5px;align-items:center}
   .iv-stars .s{font-size:18px;color:var(--line-bright);cursor:pointer;transition:.1s}
   .iv-stars .s:hover,.iv-stars .s.on{color:var(--gold);text-shadow:0 0 10px rgba(212,175,55,.5)}
-  .iv-stars .lbl{font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;
+  .iv-stars .lbl{font:500 14px var(--mono);letter-spacing: 0;text-transform: none;
     color:var(--text-dim);margin-left:8px}
   .iv-empty{color:var(--text-dim);text-align:center;margin-top:44px;
-    font:400 13px var(--sans);line-height:1.7}
+    font:400 14px var(--sans);line-height:1.7}
 
   /* ── Input bar + suggestion chips ─────────────────────────────────────── */
   .iv-bar{display:flex;gap:10px;padding:14px 18px;border-top:1px solid rgba(140,170,200,.08)}
   .iv-bar input{flex:1;text-transform:none}
   .iv-chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 18px 12px}
   .iv-chip{background:var(--panel-2);border:1px solid var(--line);border-radius:var(--r-pill);
-    padding:7px 13px;font:500 11px var(--mono);letter-spacing:.03em;color:var(--text-dim);
+    padding:7px 13px;font:500 14px var(--mono);letter-spacing: 0;color:var(--text-dim);
     cursor:pointer;transition:all .2s ease}
   .iv-chip:hover{border-color:var(--cyan);color:var(--cyan)}
 
@@ -85,12 +84,12 @@
     margin-bottom:10px;cursor:pointer;background:var(--panel-2);transition:all .2s ease}
   .iv-hist-item:hover{border-color:var(--cyan);box-shadow:0 0 18px var(--cyan-glow)}
   .iv-hist-item .row1{display:flex;align-items:center;gap:10px}
-  .iv-hist-item .role{font:600 13px var(--sans);color:var(--text)}
-  .iv-hist-item .badge{font:500 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;
+  .iv-hist-item .role{font:600 14px var(--sans);color:var(--text)}
+  .iv-hist-item .badge{font:500 14px var(--mono);letter-spacing: 0;text-transform: none;
     padding:3px 9px;border-radius:var(--r-pill);background:var(--panel-3);color:var(--text-dim)}
-  .iv-hist-item .meta{font:500 11px var(--mono);letter-spacing:.03em;color:var(--text-dim);margin-top:6px}
-  .iv-hist-item .del{margin-left:auto;color:var(--text-dim);font:500 10px var(--mono);
-    letter-spacing:.06em;text-transform:uppercase;transition:.15s}
+  .iv-hist-item .meta{font:500 14px var(--mono);letter-spacing: 0;color:var(--text-dim);margin-top:6px}
+  .iv-hist-item .del{margin-left:auto;color:var(--text-dim);font:500 14px var(--mono);
+    letter-spacing: 0;text-transform: none;transition:.15s}
   .iv-hist-item .del:hover{color:var(--red)}
 
   /* ── Setup / context modal ────────────────────────────────────────────── */
@@ -101,14 +100,14 @@
     box-shadow:0 20px 60px rgba(0,0,0,.55),0 0 40px var(--cyan-glow)}
   .iv-card-modal h3{font:600 1.05rem var(--sans);color:var(--primary);
     text-shadow:0 0 10px rgba(0,217,255,.2);margin-bottom:6px}
-  .iv-card-modal p.sub{color:var(--text-dim);font:400 12px/1.6 var(--sans);margin-bottom:16px}
-  .iv-app label{display:block;font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;
+  .iv-card-modal p.sub{color:var(--text-dim);font:400 14px/1.6 var(--sans);margin-bottom:16px}
+  .iv-app label{display:block;font:500 14px var(--mono);letter-spacing: 0;text-transform: none;
     color:var(--text-dim);margin:16px 0 6px}
   .iv-app input[type=text],.iv-app textarea{text-transform:none}
   .iv-app textarea{min-height:90px}
   .iv-row{display:flex;gap:10px;align-items:center}
   .iv-filebtn{background:var(--panel-2);border:1px dashed var(--line-bright);border-radius:var(--r-sm);
-    padding:10px 12px;font:500 11px var(--mono);letter-spacing:.04em;color:var(--text-dim);
+    padding:10px 12px;font:500 14px var(--mono);letter-spacing: 0;color:var(--text-dim);
     cursor:pointer;flex:1;text-align:center;transition:all .2s ease}
   .iv-filebtn:hover{border-color:var(--cyan);color:var(--cyan)}
   .iv-card-modal .actions{margin-top:24px;display:flex;gap:10px;justify-content:flex-end}
