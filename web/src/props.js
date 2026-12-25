@@ -1,4 +1,5 @@
 import * as THREE from 'three'; import {mat,terrain,U} from './common.js';
+import {toriiGeometry,ropeGeometry,WOOD,HONO} from './torii.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const lit=(frag,uniforms={},extra={})=>mat({uniforms,...extra,
   vertexShader:`varying vec3 vN,vW,vP; varying vec2 vUv; void main(){ vP=position; vUv=uv; vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
@@ -105,19 +106,15 @@ export function katana(){
   G.scale.setScalar(1.72);return G;
 }
 export function torii(){
-  const G=new THREE.Group(),A=[],bx=(w,h,d,x,y,z,r=0)=>{const g=new THREE.BoxGeometry(w,h,d).toNonIndexed();if(r)g.rotateZ(r);g.translate(x,y,z);A.push(g);};
-  for(const s of [-1,1]){const g=new THREE.CylinderGeometry(.21,.27,5.7,20).toNonIndexed();g.rotateZ(s*.035);g.translate(s*2.15,2.85,0);A.push(g);const f=new THREE.CylinderGeometry(.36,.4,.4,20).toNonIndexed();f.translate(s*2.25,.2,0);A.push(f);}
-  bx(5.9,.3,.24,0,4.55,0);bx(.34,.75,.2,0,5.05,0);
-  const beam=(L,h,d,y,up)=>{const g=new THREE.BoxGeometry(L,h,d,30,1,1).toNonIndexed(),p=g.attributes.position;for(let i=0;i<p.count;i++){const u=p.getX(i)/(L/2);p.setY(i,p.getY(i)+y+up*Math.pow(Math.abs(u),2.6));if(p.getY(i)>y)p.setX(i,p.getX(i)*1.02);}A.push(g);};
-  beam(6.5,.32,.4,5.6,.3);beam(7.1,.22,.58,5.88,.36);
-  A.forEach(g=>g.computeVertexNormals());
-  G.add(new THREE.Mesh(mergeGeometries(A),lit(`void main(){ vec3 n=normalize(vN),v=normalize(uCam-vW); float rim=pow(max(1.-max(dot(n,v),0.),0.),2.5); float w=n2(vP.xy*vec2(9.,1.3));
-    vec3 c=mix(vec3(.30,.035,.022),cInk,smoothstep(5.75,5.8,vP.y))*(.32+.35*w); c+=cMoon*.14*rim; vec3 m=applyMist(c,vW); gl_FragColor=vec4(mix(c,m,.5),1.); }`)));
+  const G=new THREE.Group();
+  G.add(new THREE.Mesh(toriiGeometry(),mat({uniforms:{uHono:{value:HONO}},vertexShader:`attribute vec4 g; varying vec4 vG; varying vec3 vN,vW,vP; void main(){ vP=position; vG=g; vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+   fragmentShader:`varying vec4 vG; varying vec3 vN,vW,vP; ${WOOD} void main(){ float h,gl; vec3 a=timber(vG,vP,h,gl),n=normalize(vN),v=normalize(uCam-vW); if(dot(n,v)<0.)n=-n; n=bump(n,vW,h,.012); float rim=pow(max(1.-max(dot(n,v),0.),0.),2.5),sky=.62+.38*n.y;
+    vec3 c=a*(.20+.24*sky)+a*cMoon*.10*max(dot(n,uMoon),0.); c=mix(c,vec3(.6,.64,.67)*.55,uSnow*smoothstep(.55,.9,n.y)); c+=cMoon*(.10+.10*gl)*rim; vec3 m=applyMist(c,vW); gl_FragColor=vec4(mix(c,m,.5),1.); }`})));
   // shimenawa rope with paper shide
-  const pts=[];for(let i=0;i<=20;i++){const u=i/10-1;pts.push(new THREE.Vector3(u*2.1,4.2-.42*(1-u*u),.16));}
+  const straw=lit(`void main(){ vec3 n=normalize(vN); vec3 c=vec3(.5,.45,.33)*(.34+.3*n.y+.18*n2(vP.xy*vec2(40.,14.)))+cMoon*.05; gl_FragColor=vec4(mix(c,applyMist(c,vW),.55),1.); }`);
   const pale=lit(`void main(){ vec3 c=vec3(.5,.47,.4)*.6+cMoon*.06; gl_FragColor=vec4(mix(c,applyMist(c,vW),.55),1.); }`,{},{side:THREE.DoubleSide});
-  G.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),40,.075,8),pale));
-  for(const u of [-.6,-.2,.2,.6]){const s=new THREE.Shape();[[0,0],[.2,0],[.2,-.28],[.32,-.28],[.32,-.56],[.44,-.56],[.44,-.86],[.2,-.86],[.2,-.6],[.1,-.6],[.1,-.32],[0,-.32]].forEach((q,i)=>i?s.lineTo(...q):s.moveTo(...q));const m=new THREE.Mesh(new THREE.ShapeGeometry(s),pale);m.position.set(u*2.1-.1,4.17-.42*(1-u*u),.22);G.add(m);}
+  G.add(new THREE.Mesh(ropeGeometry(),straw));
+  for(const u of [-.6,-.2,.2,.6]){const s=new THREE.Shape();[[0,0],[.2,0],[.2,-.28],[.32,-.28],[.32,-.56],[.44,-.56],[.44,-.86],[.2,-.86],[.2,-.6],[.1,-.6],[.1,-.32],[0,-.32]].forEach((q,i)=>i?s.lineTo(...q):s.moveTo(...q));const m=new THREE.Mesh(new THREE.ShapeGeometry(s),pale);m.position.set(u*2.02-.1,4.16-.42*(1-u*u),.24);G.add(m);}
   return G;
 }
 // An old cherry beside the gate. One skeleton all year: blossom, green, red, then bare with snow along the boughs.
@@ -204,10 +201,10 @@ export function ronin(){
   const DR=new THREE.Mesh(dg,mat({transparent:true,depthWrite:false,uniforms:K,vertexShader:`attribute vec2 aO; uniform float uSit,uUmb,uBr; varying float vA; varying vec2 vQ; ${UM.replace('uniform float uDr; ','')} void main(){ float a=aO.x*6.2832,f=fract(uTime*(.9+.5*aO.y)+aO.y*7.); vec3 q=vec3(cos(a)*.815,1.16-.28,sin(a)*.815); vec3 p=umb(q); p.y-=f*f*1.9; p.y=max(p.y,.02); vec4 w=viewMatrix*modelMatrix*vec4(p,1.); w.xy+=vec2(position.x*.010,position.y*.13*(.3+f)); vA=uRain*smoothstep(.9,1.,uUmb)*smoothstep(0.,.08,f)*(1.-f*.7); vQ=position.xy; gl_Position=projectionMatrix*w; }`,fragmentShader:`varying float vA; varying vec2 vQ; void main(){ float a=vA*(1.-vQ.x*vQ.x)*.55; if(a<.01)discard; gl_FragColor=vec4((cGlow+cMoon*.2)*mix(vec3(1.),uAmb,.3),a); }`}));DR.frustumCulled=false;DR.renderOrder=4;G.add(DR);
   // paper lantern on the grass beside him
   const LP=[.78,0,.10],lg=surf(28,14,(u,v)=>{const a=u*T,r=.105+.035*Math.sin(v*Math.PI)+.006*Math.cos(v*44);return [LP[0]+Math.cos(a)*r,.07+v*.36,LP[2]+Math.sin(a)*r];});low(lg,()=>{});
-  const lm=M('float rb=.5+.5*cos(vUv.y*44.); alb=mix(vec3(.62,.54,.40),vec3(.40,.32,.22),rb*.5);',{still:1});lm.fragmentShader=lm.fragmentShader.replace(/ gl_FragColor=vec4\(mix/,' float fk=.90+.07*sin(uTime*9.1)+.05*sin(uTime*23.7+1.); float hot=exp(-pow((vUv.y-.36)*2.3,2.)); l=vec3(1.,.47,.13)*(1.1+2.5*hot)*uLamp*fk*(.82+.18*(1.-rb)); gl_FragColor=vec4(mix');add(lg,lm);
-  for(const [y,h,r] of [[.05,.04,.095],[.445,.035,.088]]){const q=new THREE.CylinderGeometry(r,r*1.05,h,24).translate(LP[0],y,LP[2]);add(low(q,()=>{}),M('alb=vec3(.055,.035,.028);',{still:1}));}
-  const hp=new THREE.TorusGeometry(.085,.009,8,24,Math.PI).translate(LP[0],.46,LP[2]);add(low(hp,()=>{}),M('alb=vec3(.07,.045,.03);',{still:1}));
-  const gl=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:K,vertexShader:`varying vec2 vQ; void main(){ vQ=position.xy*2.; vec4 w=viewMatrix*modelMatrix*vec4(${LP[0].toFixed(2)},.26,${LP[2].toFixed(2)}+.02,1.); w.xy+=position.xy*vec2(4.6,3.6); w.z+=.25; gl_Position=projectionMatrix*w; }`,fragmentShader:`uniform float uLamp; varying vec2 vQ; void main(){ float d=length(vQ); float fk=.90+.07*sin(uTime*9.1)+.05*sin(uTime*23.7+1.); float a=(exp(-d*d*9.)*.34+exp(-d*d*2.6)*.11)*smoothstep(1.,.5,d)*uLamp*fk; gl_FragColor=vec4(vec3(1.,.44,.13)*a,1.); }`}));gl.frustumCulled=false;gl.renderOrder=6;G.add(gl);
+  const lm=M('float rb=.5+.5*cos(vUv.y*44.); alb=mix(vec3(.62,.54,.40),vec3(.40,.32,.22),rb*.5);',{still:1});lm.fragmentShader=lm.fragmentShader.replace(/ gl_FragColor=vec4\(mix/,' float fk=.90+.07*sin(uTime*9.1)+.05*sin(uTime*23.7+1.); float hot=exp(-pow((vUv.y-.36)*2.3,2.)); l=vec3(1.,.47,.13)*(1.1+2.5*hot)*uLamp*fk*(.82+.18*(1.-rb)); gl_FragColor=vec4(mix');add(lg,lm).userData.lamp=1;
+  for(const [y,h,r] of [[.05,.04,.095],[.445,.035,.088]]){const q=new THREE.CylinderGeometry(r,r*1.05,h,24).translate(LP[0],y,LP[2]);add(low(q,()=>{}),M('alb=vec3(.055,.035,.028);',{still:1})).userData.lamp=1;}
+  const hp=new THREE.TorusGeometry(.085,.009,8,24,Math.PI).translate(LP[0],.46,LP[2]);add(low(hp,()=>{}),M('alb=vec3(.07,.045,.03);',{still:1})).userData.lamp=1;
+  const gl=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:K,vertexShader:`varying vec2 vQ; void main(){ vQ=position.xy*2.; vec4 w=viewMatrix*modelMatrix*vec4(${LP[0].toFixed(2)},.26,${LP[2].toFixed(2)}+.02,1.); w.xy+=position.xy*vec2(4.6,3.6); w.z+=.25; gl_Position=projectionMatrix*w; }`,fragmentShader:`uniform float uLamp; varying vec2 vQ; void main(){ float d=length(vQ); float fk=.90+.07*sin(uTime*9.1)+.05*sin(uTime*23.7+1.); float a=(exp(-d*d*9.)*.34+exp(-d*d*2.6)*.11)*smoothstep(1.,.5,d)*uLamp*fk; gl_FragColor=vec4(vec3(1.,.44,.13)*a,1.); }`}));gl.frustumCulled=false;gl.renderOrder=6;gl.userData.lamp=1;G.add(gl);
   G.rotation.y=.38;G.scale.setScalar(1.62);
   const s1=ribbon(1.75,.17,0xb8181b,.9,7.7),s2=ribbon(1.35,.12,0x8d1216,1,2.2);O.add(s1,s2);
   // ── behaviour ──

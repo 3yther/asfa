@@ -10,3 +10,10 @@ web/dist/animtest.*
 web/dist/vrmtest.*
 web/dist/sheet.*
 web/dist/t3.*
+
+# fight films made with Kling (generated per user, not redistributed)
+web/dist/fight-*.mp4
+web/dist/fight-*.jpg
+
+# private working notes
+HANDOVER.md

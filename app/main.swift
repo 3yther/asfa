@@ -80,13 +80,13 @@ final class Files: NSObject, WKURLSchemeHandler {
             type = "image/png"; body = icon(id)
         } else {
             let name = url.lastPathComponent
-            if ["html", "js", "woff2", "webp"].contains(url.pathExtension) { body = try? Data(contentsOf: root.appendingPathComponent(name)) }
+            if ["html", "js", "woff2", "webp", "mp4", "jpg"].contains(url.pathExtension) { body = try? Data(contentsOf: root.appendingPathComponent(name)) }
             // the duel's characters and their moves live one or two folders down, under chars/
             let parts = url.path.split(separator: "/").map(String.init)
             if parts.first == "chars", parts.count <= 3, !parts.contains(".."), ["vrm", "fbx", "png"].contains(url.pathExtension) {
                 body = try? Data(contentsOf: root.appendingPathComponent(parts.joined(separator: "/")))
             }
-            type = ["html": "text/html", "js": "text/javascript", "woff2": "font/woff2", "webp": "image/webp", "png": "image/png"][url.pathExtension] ?? type
+            type = ["html": "text/html", "js": "text/javascript", "woff2": "font/woff2", "webp": "image/webp", "png": "image/png", "mp4": "video/mp4", "jpg": "image/jpeg"][url.pathExtension] ?? type
         }
         guard let body else { task.didFailWithError(URLError(.fileDoesNotExist)); return }
         // Same-origin header keeps the icons usable as WebGL textures.
@@ -135,12 +135,142 @@ final class SceneView: WKWebView {
     }
 }
 
+// MARK: - ASFA, full screen
+
+/// ASFA runs as its own local server; this is the window it lives in. Ronin cuts the scene open, this fades in over it.
+final class AsfaPanel: NSWindow {
+    var onClose: (() -> Void)?
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+    override func constrainFrameRect(_ r: NSRect, to s: NSScreen?) -> NSRect { r }
+    override func performClose(_ sender: Any?) { onClose?() }
+}
+
+final class Asfa: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+    static let base = "http://127.0.0.1:5050"
+    var onSettled: (() -> Void)?
+    private(set) var web: WKWebView!, window: AsfaPanel!
+    private var loaded = false, wanted = false, failed = false, turn = 0
+    var isOpen: Bool { window?.isVisible ?? false }
+
+    // ASFA's log-out button has no job on your own Mac, so here it becomes the way back to the desktop.
+    // Esc goes back too, unless you are typing or a dialog is open and wants the key.
+    private static let script = """
+    (() => { const go = () => webkit.messageHandlers.asfaDesk.postMessage('close');
+      const dress = b => { b.textContent = '\u{2190} Desktop'; b.title = 'Back to desktop (Esc)'; b.setAttribute('aria-label', 'Back to desktop'); b.style.width = 'auto'; b.style.whiteSpace = 'nowrap'; b.addEventListener('click', e => { e.preventDefault(); e.stopImmediatePropagation(); go(); }, true); };
+      const old = document.getElementById('nav-logout');
+      if (old) { const b = old.cloneNode(false); old.replaceWith(b); dress(b); }
+      else { const b = document.createElement('button'); b.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483000;padding:8px 14px;font:600 13px ui-monospace,Menlo,monospace;color:#00d9ff;background:rgba(0,4,8,.8);border:1px solid rgba(0,217,255,.45);border-radius:6px;cursor:pointer'; dress(b); document.body.append(b); }
+      const busy = () => [...document.querySelectorAll('dialog[open],[role=dialog],[aria-modal=true],[class*=modal],[class*=drawer]')].some(e => { if (!e.checkVisibility || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false; const r = e.getBoundingClientRect(); return r.width > 60 && r.height > 60 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; });
+      let was = false; addEventListener('keydown', e => { if (e.key === 'Escape') was = busy(); }, true);
+      addEventListener('keydown', e => { const t = e.target; if (e.key !== 'Escape' || was || e.defaultPrevented || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return; go(); }); })();
+    """
+
+    private func build() {
+        let c = WKWebViewConfiguration()
+        c.userContentController.add(self, name: "asfaDesk")
+        c.userContentController.addUserScript(WKUserScript(source: Self.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        c.mediaTypesRequiringUserActionForPlayback = []
+        web = WKWebView(frame: .zero, configuration: c)
+        web.navigationDelegate = self; web.uiDelegate = self; web.allowsBackForwardNavigationGestures = true
+        web.underPageBackgroundColor = NSColor(red: 0, green: 0.016, blue: 0.031, alpha: 1)
+        window = AsfaPanel(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.title = "ASFA"; window.backgroundColor = NSColor(red: 0, green: 0.016, blue: 0.031, alpha: 1)
+        window.isReleasedWhenClosed = false; window.hasShadow = false; window.animationBehavior = .none
+        window.collectionBehavior = [.moveToActiveSpace, .fullScreenNone]
+        window.onClose = { [weak self] in self?.close() }
+        window.autorecalculatesKeyViewLoop = false; window.initialFirstResponder = web
+        let v = NSView(); v.addSubview(web); window.contentView = v
+        NotificationCenter.default.addObserver(self, selector: #selector(left), name: NSApplication.didResignActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(returned), name: NSApplication.didBecomeActiveNotification, object: nil)
+    }
+    private func fit() {
+        guard let s = NSScreen.screens.first else { return }
+        window.setFrame(s.frame, display: false)
+        // Keep the page clear of the camera notch.
+        web.frame = NSRect(x: 0, y: 0, width: s.frame.width, height: s.frame.height - s.safeAreaInsets.top)
+        web.autoresizingMask = [.width, .height]
+    }
+
+    func load(_ path: String) {
+        guard path.hasPrefix("/"), !path.hasPrefix("//"), let u = URL(string: Self.base + path) else { return }
+        if window == nil { build() }
+        turn += 1; loaded = false; failed = false; wanted = false; fit()
+        web.load(URLRequest(url: u, timeoutInterval: 10))
+    }
+    /// The cut has finished. Show the page as soon as it is there.
+    func reveal() {
+        guard window != nil else { onSettled?(); return }
+        wanted = true
+        if failed { sorry() } else if loaded { show() }
+        else { let t = turn; DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in if let s = self, s.turn == t, s.wanted { s.show() } } }
+    }
+    private func show() {
+        wanted = false; fit(); window.alphaValue = 0
+        // Ronin's desktop never takes focus when clicked, and a background app can be refused it. Becoming an ordinary app
+        // while ASFA is open settles that, and puts it in the Dock and Cmd-Tab so you can leave and come back.
+        NSApp.setActivationPolicy(.regular); front(); window.makeKeyAndOrderFront(nil); window.makeFirstResponder(web)
+        for t in [0.05, 0.25, 0.7] { DispatchQueue.main.asyncAfter(deadline: .now() + t) { [weak self] in if let s = self, s.isOpen, !NSApp.isActive { s.front() } } }
+        // WebKit puts the cursor in the first box on the page when its window opens, which scrolls down to it.
+        web.evaluateJavaScript("document.activeElement && document.activeElement.blur(); scrollTo(0,0); 0")
+        // Hidden outright, not auto-hidden: the menu bar would slide down over ASFA's own tabs the moment you reached for them.
+        NSApp.presentationOptions = [.hideDock, .hideMenuBar]
+        NSAnimationContext.runAnimationGroup({ $0.duration = 0.4; window.animator().alphaValue = 1 }) { [weak self] in self?.onSettled?() }
+    }
+    // Above the menu bar while ASFA is in use, so nothing covers its tabs; an ordinary window once you switch to another app.
+    private func front() { window.level = NSWindow.Level(Int(CGWindowLevelForKey(.mainMenuWindow)) + 1); NSApp.activate(ignoringOtherApps: true); NSRunningApplication.current.activate(options: [.activateAllWindows]); window.makeKey() }
+    @objc private func left() { if isOpen { window.level = .normal } }
+    @objc private func returned() { if isOpen, !closing { window.level = NSWindow.Level(Int(CGWindowLevelForKey(.mainMenuWindow)) + 1); window.makeKeyAndOrderFront(nil) } }
+    private var closing = false
+    func close() {
+        guard isOpen, !closing else { return }
+        closing = true; NSApp.presentationOptions = []
+        NSAnimationContext.runAnimationGroup({ $0.duration = 0.3; window.animator().alphaValue = 0 }) { [weak self] in
+            self?.window.orderOut(nil); self?.closing = false; NSApp.setActivationPolicy(.accessory); self?.web.load(URLRequest(url: URL(string: "about:blank")!)) }   // stops its sound and timers
+    }
+    private func sorry() {
+        wanted = false; onSettled?()
+        let a = NSAlert(); a.messageText = "ASFA isn't running"
+        a.informativeText = "It starts by itself when you log in. Wait a few seconds and try again."; NSApp.activate(); a.runModal()
+    }
+
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { if m.frameInfo.isMainFrame { close() } }
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) { loaded = true; if wanted { show() } }
+    func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) {
+        let x = e as NSError; if x.code == NSURLErrorCancelled || x.domain == "WebKitErrorDomain" { return }
+        failed = true; if wanted { sorry() }
+    }
+    // ASFA stays in here; any other site opens in your browser.
+    func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler d: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let u = a.request.url, a.targetFrame?.isMainFrame ?? true, u.scheme == "http" || u.scheme == "https" else { d(.allow); return }
+        if u.host == "127.0.0.1", u.port == 5050 { d(.allow) } else { NSWorkspace.shared.open(u); d(.cancel) }
+    }
+    func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? {
+        if let u = a.request.url { if u.host == "127.0.0.1", u.port == 5050 { w.load(a.request) } else if u.scheme == "https" || u.scheme == "http" { NSWorkspace.shared.open(u) } }
+        return nil
+    }
+    func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping () -> Void) {
+        let a = NSAlert(); a.messageText = m; a.beginSheetModal(for: window) { _ in done() }
+    }
+    func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping (Bool) -> Void) {
+        let a = NSAlert(); a.messageText = m; a.addButton(withTitle: "OK"); a.addButton(withTitle: "Cancel"); a.beginSheetModal(for: window) { done($0 == .alertFirstButtonReturn) }
+    }
+    func webView(_ w: WKWebView, runJavaScriptTextInputPanelWithPrompt m: String, defaultText t: String?, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping (String?) -> Void) {
+        let a = NSAlert(); a.messageText = m; let i = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24)); i.stringValue = t ?? ""; a.accessoryView = i
+        a.addButton(withTitle: "OK"); a.addButton(withTitle: "Cancel"); a.beginSheetModal(for: window) { done($0 == .alertFirstButtonReturn ? i.stringValue : nil) }
+    }
+    func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping ([URL]?) -> Void) {
+        let o = NSOpenPanel(); o.allowsMultipleSelection = p.allowsMultipleSelection; o.beginSheetModal(for: window) { done($0 == .OK ? o.urls : nil) }
+    }
+}
+
 // MARK: - App
 
 final class Delegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenuDelegate, NSWindowDelegate {
     let store = Store()
     var window: DesktopWindow!, web: SceneView!, status: NSStatusItem!, settings: NSWindow?
-    let music = Music(), weather = Weather()
+    let music = Music(), weather = Weather(), vault = Vault()
+    lazy var asfa: Asfa = { let a = Asfa(); a.onSettled = { [weak self] in self?.send(["type": "asfaClosed"]) }; return a }()
     var previewing = 0, away = false
     var hotKey: EventHotKeyRef?, hidden: [NSRunningApplication] = [], ready = false, reload: DispatchWorkItem?
     let test = ProcessInfo.processInfo.environment["RONIN_TEST"]   // folder for self-test pictures
@@ -200,6 +330,13 @@ final class Delegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, N
         sendStatus()
         if test == nil { music.start() } else { send(["type": "music", "track": ["app": "Spotify", "name": "Test song", "artist": "Self-test", "playing": true]]) }
         weather.start()
+        sendVault()
+        sendMorning()
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in DispatchQueue.main.asyncAfter(deadline: .now() + 6) { self?.sendMorning() } }
+        Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            DispatchQueue.global(qos: .utility).async { if self.vault.newest() > self.vault.stamp { DispatchQueue.main.async { self.sendVault() } } }
+        }
         Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.sendStatus() }
         // The ronin sits down once the mouse and keyboard have been still for three minutes, and stands when you're back.
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -209,6 +346,18 @@ final class Delegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, N
         }
         // macOS tells us the moment the battery level or charger changes, so this never lags the menu bar.
         if let src = IOPSNotificationCreateRunLoopSource({ ctx in Unmanaged<Delegate>.fromOpaque(ctx!).takeUnretainedValue().sendStatus() }, Unmanaged.passUnretained(self).toOpaque())?.takeRetainedValue() { CFRunLoopAddSource(CFRunLoopGetMain(), src, .defaultMode) }
+    }
+    private var morningTimer: Timer?
+    /// A few lines from ASFA, on this Mac, for the morning. If ASFA isn't up yet, ask again shortly; otherwise keep it fresh.
+    func sendMorning() {
+        morningTimer?.invalidate()
+        var q = URLRequest(url: URL(string: Asfa.base + "/api/morning")!); q.timeoutInterval = 6; q.cachePolicy = .reloadIgnoringLocalCacheData
+        URLSession.shared.dataTask(with: q) { [weak self] d, r, _ in DispatchQueue.main.async {
+            guard let self else { return }
+            var ok = false
+            if (r as? HTTPURLResponse)?.statusCode == 200, let d, var j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { j["type"] = "morning"; self.send(j); ok = true }
+            self.morningTimer = Timer.scheduledTimer(withTimeInterval: ok ? 600 : 30, repeats: false) { [weak self] _ in self?.sendMorning() }
+        } }.resume()
     }
     func sendStatus() {
         var m: [String: Any] = ["type": "status"]
@@ -279,6 +428,9 @@ final class Delegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, N
               "genres": Dictionary(store.games.map { ($0, store.genre($0)) }, uniquingKeysWith: { a, _ in a }),
               "apps": store.apps.map { ["id": $0.id, "name": $0.name, "icon": $0.isLink ? "" : url($0)] }])
     }
+    func sendVault() {
+        DispatchQueue.global(qos: .utility).async { let m = self.vault.scan(); DispatchQueue.main.async { self.send(m) } }
+    }
     func changed() {
         reload?.cancel(); let w = DispatchWorkItem { [weak self] in self?.sendAll(intro: false) }
         reload = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: w)
@@ -293,6 +445,19 @@ final class Delegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, N
         case "music": if let a = b["action"] as? String { music.act(a) }
         case "power": if let a = b["action"] as? String { powerAction(a) }
         case "log": NSLog("scene: %@", b["msg"] as? String ?? "")
+        case "note":
+            if let t = b["title"] as? String {
+                let r = vault.text(t); send(["type": "noteText", "title": t, "text": r?.0 ?? "", "path": r?.1 ?? ""])
+            }
+        case "capture": if let x = b["text"] as? String { vault.capture(x); sendVault() }
+        case "obsidian":
+            if let t = b["title"] as? String, let p = vault.text(t)?.1, var c = URLComponents(string: "obsidian://open") {
+                c.queryItems = [URLQueryItem(name: "path", value: p)]; if let u = c.url { NSWorkspace.shared.open(u) }
+            }
+        case "asfaLoad": if let x = b["path"] as? String { asfa.load(x) }
+        case "asfaOpen": asfa.reveal()
+        case "url":
+            if let s = b["url"] as? String, let u = URL(string: s), u.scheme == "https" || u.scheme == "http" { NSWorkspace.shared.open(u) }
         default: break
         }
     }
@@ -416,7 +581,7 @@ final class Delegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, N
         after(6) { self.web.evaluateJavaScript("ronin.pace()") { r, _ in print("PACE", r ?? ""); fflush(stdout) }; shot("home") { self.send(["type": "preview", "label": "Rain", "look": ["sun": 14, "rising": false, "wx": ["rain": 0.85, "snow": 0, "cloud": 1, "temp": 11, "thunder": false]]]); after(5) { shot("rain") {
             self.web.evaluateJavaScript("ronin.scroll(true),0"); after(1.5) { shot("apps") {
                 // the sword's Easter egg: catch the screen mid-cut
-                self.web.evaluateJavaScript("ronin.scroll(false),ronin.go('home'),ronin.receive({type:'preview',look:null}),String(ronin.duel.ready)+(ronin.duel.ready?(ronin.duel.seek(2.75),' started'):'')") { r, _ in print("DUEL", r ?? "none"); fflush(stdout) }
+                self.web.evaluateJavaScript("ronin.scroll(false),ronin.go('home'),ronin.receive({type:'preview',look:null}),String(ronin.duel.ready)+(ronin.duel.ready?(ronin.duel.seek(2.75),' started'):'')+' vault:'+ronin.vault.count+' today:'+document.querySelector('#today3').children.length") { r, _ in print("DUEL", r ?? "none"); fflush(stdout) }
                 after(0.3) { shot("duel") { after(9) { shot("duel2") {
                 self.web.evaluateJavaScript("JSON.stringify(ronin.info())+ronin.bench()") { r, _ in
                     print("INFO", r ?? "none", "menu", self.store.menu.count, "games", self.store.games.count, "insets", self.insets()); fflush(stdout); NSApp.terminate(nil)
@@ -436,6 +601,74 @@ func run(_ path: String, _ args: [String], _ done: @escaping (String, Bool) -> V
 }
 
 /// Follows Spotify or Apple Music. Both announce song changes themselves; the buttons need the person's permission.
+
+/// Reads Amir's Obsidian vault for the sky and the notes scroll, and saves quick notes into today's daily note.
+final class Vault {
+    var root: URL {
+        URL(fileURLWithPath: UserDefaults.standard.string(forKey: "vault")
+            ?? NSHomeDirectory() + "/Library/Mobile Documents/iCloud~md~obsidian/Documents/Amir")
+    }
+    private var files: [String: URL] = [:]
+    private(set) var stamp = Date.distantPast
+    private let link = try! NSRegularExpression(pattern: "\\[\\[([^\\]|#]+)")
+    private func walk(_ f: (URL, Date) -> Void) {
+        guard let en = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles]) else { return }
+        for case let u as URL in en where u.pathExtension == "md" {
+            let n = u.lastPathComponent; if n == "CLAUDE.md" || n == "AGENTS.md" { continue }
+            f(u, (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast)
+        }
+    }
+    func newest() -> Date { var d = Date.distantPast; walk { _, m in d = max(d, m) }; return d }
+    func scan() -> [String: Any] {
+        var notes: [[String: Any]] = [], fs: [String: URL] = [:], top = Date.distantPast
+        walk { u, m in
+            top = max(top, m)
+            guard let s = try? String(contentsOf: u, encoding: .utf8) else { return }
+            let t = u.deletingPathExtension().lastPathComponent; fs[t.lowercased()] = u
+            let rel = u.path.replacingOccurrences(of: root.path + "/", with: "")
+            let folder = rel.contains("/") ? String(rel.split(separator: "/")[0]) : ""
+            var links = Set<String>()
+            for r in link.matches(in: s, range: NSRange(s.startIndex..., in: s)) {
+                if let g = Range(r.range(at: 1), in: s) { links.insert(s[g].trimmingCharacters(in: .whitespaces)) }
+            }
+            notes.append(["t": t, "f": folder, "l": Array(links), "n": s.count])
+        }
+        files = fs; stamp = top
+        return ["type": "vault", "notes": notes, "today": today()]
+    }
+    private func day() -> String { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f.string(from: Date()) }
+    private var todayURL: URL { root.appendingPathComponent("Daily/\(day()).md") }
+    /// The "Today's 3" list from today's daily brief, if it has been written.
+    func today() -> [String] {
+        guard let s = try? String(contentsOf: todayURL, encoding: .utf8) else { return [] }
+        var on = false, out: [String] = []
+        for l in s.components(separatedBy: "\n") {
+            if l.hasPrefix("## ") { if on { break }; on = l.lowercased().contains("today's 3") || l.lowercased().contains("today\u{2019}s 3"); continue }
+            if on, let r = l.range(of: "^\\s*(\\d+\\.|[-*])\\s+", options: .regularExpression) {
+                let item = String(l[r.upperBound...]).trimmingCharacters(in: .whitespaces); if !item.isEmpty && item != "..." { out.append(item) }
+            }
+        }
+        return Array(out.prefix(3))
+    }
+    func text(_ title: String) -> (String, String)? {
+        guard let u = files[title.lowercased()], let s = try? String(contentsOf: u, encoding: .utf8) else { return nil }
+        return (s, u.path)
+    }
+    /// Adds "- HH:mm text" under a "## Captured" heading in today's daily note, making the note if needed.
+    func capture(_ text: String) {
+        let clean = text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+        guard !clean.isEmpty else { return }
+        let u = todayURL, tf = DateFormatter(); tf.dateFormat = "HH:mm"
+        let df = DateFormatter(); df.dateFormat = "EEEE d MMMM yyyy"
+        try? FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var s = (try? String(contentsOf: u, encoding: .utf8)) ?? "# \(df.string(from: Date()))\n"
+        let line = "- \(tf.string(from: Date())) \(clean)"
+        if let r = s.range(of: "## Captured\n") { s.insert(contentsOf: line + "\n", at: r.upperBound) }
+        else { if !s.hasSuffix("\n") { s += "\n" }; s += "\n## Captured\n\(line)\n" }
+        try? s.write(to: u, atomically: true, encoding: .utf8)
+    }
+}
+
 final class Music {
     var onChange: (([String: Any]?) -> Void)?
     private let ids = ["Spotify": "com.spotify.client", "Music": "com.apple.Music"]

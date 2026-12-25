@@ -104,6 +104,22 @@ export function leaves(N){
     vec3 rd=normalize(vW-uCam); vec3 c=mix(cA,cB,vR)*(.45+.6*vL)*(1.+1.4*pow(max(dot(rd,uMoon),0.),8.)); gl_FragColor=vec4(applyMist(c,vW),a); }`}));
   m.frustumCulled=false;m.renderOrder=5;return m;
 }
+// The last cut bursts into petals: they pour off the hill, sweep past the viewer and settle in the grass.
+export function burst(N=210){
+  const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';x.translate(32,32);x.beginPath();x.moveTo(0,28);x.bezierCurveTo(-26,12,-24,-20,-6,-28);x.lineTo(0,-20);x.lineTo(6,-28);x.bezierCurveTo(24,-20,26,12,0,28);x.fill();
+  const r=rng(83),g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3));g.setIndex([0,1,2,1,3,2]);
+  const o=new Float32Array(N*4),q=new Float32Array(N*4);for(let i=0;i<N*4;i++){o[i]=r();q[i]=r();}g.setAttribute('aO',new THREE.InstancedBufferAttribute(o,4));g.setAttribute('aQ',new THREE.InstancedBufferAttribute(q,4));g.instanceCount=N;
+  const m=new THREE.Mesh(g,mat({side:THREE.DoubleSide,transparent:true,depthWrite:false,uniforms:{uT:{value:new THREE.CanvasTexture(c)},uAge:{value:-1},uFrom:{value:new THREE.Vector3()}},
+  vertexShader:`attribute vec4 aO,aQ; uniform float uAge; uniform vec3 uFrom; varying vec2 vUv; varying vec3 vW; varying float vL,vA;
+  void main(){ float t=max(uAge-aQ.x*.55,0.); float e=1.-exp(-t*(.85+.7*aQ.y));
+    vec3 a=uFrom+vec3((aO.x-.5)*2.2,(aO.y-.3)*2.4,0.), b=vec3(uCam.x+(aO.x-.5)*13.-2.2,.6+aO.y*3.6,uCam.z-3.-aO.z*aO.z*12.);
+    vec3 o=mix(a,b,e); o.y+=1.5*sin(3.1416*e)*(.4+aQ.z); o.x+=1.15*t*e+.35*sin(t*2.1+aO.w*20.)*e; o.y+=.22*sin(t*2.7+aO.x*17.)*e-.22*t*e;
+    float k=t*(3.2+3.*aQ.z)+aO.w*9.,l=t*2.3+aQ.w*9.; vec3 p=position*(.022+.024*aQ.w)*(1.+2.6*(1.-e)); p.xy=mat2(cos(k),-sin(k),sin(k),cos(k))*p.xy;
+    vL=abs(cos(l)); vA=step(0.,uAge)*smoothstep(0.,.25,t)*smoothstep(5.6,3.6,t); vUv=position.xy*.5+.5; vW=o+vec3(p.x,p.y*cos(l),p.y*sin(l)); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
+  fragmentShader:`uniform sampler2D uT; varying vec2 vUv; varying vec3 vW; varying float vL,vA; void main(){ float a=texture2D(uT,vUv).a*vA; if(a<.03) discard;
+    vec3 c=mix(vec3(.10,.003,.005),vec3(.30,.014,.016),vL)*(1.+.9*pow(max(dot(normalize(vW-uCam),uMoon),0.),6.)); gl_FragColor=vec4(applyMist(c,vW),a); }`}));
+  m.frustumCulled=false;m.renderOrder=6;m.visible=false;return m;
+}
 // Fireflies: each drifts on its own loop and glows in its own slow rhythm.
 export function fireflies(N=90){
   const r=rng(61),g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3));g.setIndex([0,1,2,1,3,2]);const o=new Float32Array(N*4);for(let i=0;i<N*4;i++)o[i]=r();g.setAttribute('aO',new THREE.InstancedBufferAttribute(o,4));g.instanceCount=N;

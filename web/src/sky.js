@@ -11,9 +11,9 @@ export async function loadPeaks(){ // light, snow and distance in one picture, t
   for(let y=0;y<h;y++)for(let i=0;i<w;i++){const s=(y*w+i)*4,t=((h-1-y)*w+i)*4;o[t]=p[s];o[t+1]=p[s+1];o[t+2]=p[s+2];o[t+3]=q[s];}
   peaks.image={data:o,width:w,height:h};peaks.magFilter=THREE.LinearFilter;peaks.minFilter=THREE.LinearMipmapLinearFilter;peaks.generateMipmaps=true;peaks.anisotropy=4;peaks.dispose();peaks.needsUpdate=true;}
 export function sky(){
-  const m=new THREE.Mesh(new THREE.SphereGeometry(300,48,32),mat({side:THREE.BackSide,depthWrite:false,depthTest:false,uniforms:{uClk:{value:clockTex},uMt:{value:peaks}},
+  const m=new THREE.Mesh(new THREE.SphereGeometry(300,48,32),mat({side:THREE.BackSide,depthWrite:false,depthTest:false,uniforms:{uClk:{value:clockTex},uMt:{value:peaks},uKOnly:{value:0}},
   vertexShader:`varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-  fragmentShader:`varying vec3 vD; uniform sampler2D uClk,uMt; uniform float uZoom;
+  fragmentShader:`varying vec3 vD; uniform sampler2D uClk,uMt; uniform float uZoom,uKOnly;
   void main(){
     vec3 d=normalize(vD); float e=d.y, az=atan(d.x,-d.z);
     float m=dot(d,uMoon), ang=acos(clamp(m,-1.,1.));
@@ -41,6 +41,7 @@ export function sky(){
     c+=uSun*(1.-.8*uCloud)*(cMoon*.34*rays*exp(-max(r-1.,0.)*.75)+cMoon*.26*exp(-max(r-1.,0.)*2.6))*step(0.,m);
     float veil=1.-mix(.62*max(uRain,uSnow),.82,uSun)*smoothstep(.45,1.,uCloud); c=mix(c,mix(mc,sc,uSun),disc*veil);
     vec2 kq=(d.xy/max(-d.z,.001)-vec2(.115,.315))/vec2(.66,.264)+.5; float kt=(d.z<0.&&kq.x>0.&&kq.x<1.&&kq.y>0.&&kq.y<1.)?texture2D(uClk,kq).a*(1.-smoothstep(.05,.5,uZoom)):0.;
+    if(uKOnly>.5){ gl_FragColor=vec4(kt,kt,kt,1.); return; }
     float ks=(d.z<0.&&kq.x>0.&&kq.x<1.&&kq.y>0.&&kq.y<1.)?texture2D(uClk,kq+vec2(-.003,.008),5.2).a*(1.-smoothstep(.05,.5,uZoom)):0.; c*=1.-.42*ks*(1.-disc*veil)*max(uDay,uWarm*.6);
     c=mix(c,mix(mix(cMoon*.86+cGlow*.06,vec3(.93,.86,.74),.75*max(uSun,uWarm)),cClk,disc*smoothstep(.25,.6,veil)*lt),kt*.97);
     // long ink-wash clouds crossing the moon
