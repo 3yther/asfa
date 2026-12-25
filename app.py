@@ -916,6 +916,41 @@ def _log_time(client_time=None):
 
 @app.route("/")
 def command():
+    # Guests get the old demo dashboard: the hive mind is drawn from real data.
+    if session.get("is_guest"):
+        return _tools_page()
+    return render_template("hive.html", active="command")
+
+
+@app.route("/api/hive")
+def api_hive():
+    from services import hive
+    return jsonify(hive.snapshot())
+
+
+@app.route("/api/hive/log", methods=["POST"])
+def api_hive_log():
+    from services import quick_log
+    return jsonify(quick_log.run((request.get_json(silent=True) or {}).get("text") or ""))
+
+
+@app.route("/api/hive/undo", methods=["POST"])
+def api_hive_undo():
+    from services import quick_log
+    d = request.get_json(silent=True) or {}
+    try:
+        return jsonify({"ok": quick_log.undo(d.get("kind"), d.get("id"))})
+    except (TypeError, ValueError):
+        return jsonify({"ok": False}), 400
+
+
+@app.route("/tools")
+def tools():
+    """The working half of the old Command dashboard: goals, focus timer, supplements, export."""
+    return _tools_page()
+
+
+def _tools_page():
     return render_template(
         "command.html",
         active="command",
@@ -927,7 +962,7 @@ def command():
         # directly (login redirects it to /samurai-theme instead; see
         # login()); 'none' and 'samurai' both just render the plain
         # dashboard here. See templates/command.html.
-        entrance_theme=db.get_entrance_theme(db.DEFAULT_USER_ID),
+        entrance_theme="none",
     )
 
 

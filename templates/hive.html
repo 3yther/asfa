@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#05080d"><title>ASFA // COMMAND</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/themes/cyberpunk.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/hive.css') }}">
+</head>
+<body class="hive">
+<canvas id="hive" aria-hidden="true"></canvas>
+{% include "nav.html" %}
+<div id="names"></div><div id="tip" aria-hidden="true"><b></b><span></span></div>
+<main>
+  <section id="now" aria-label="Today">
+    <p id="hm"></p><p id="day"></p>
+    <dl>
+      <div><dd data-k="calories">0</dd><dt>calories</dt></div>
+      <div><dd data-k="protein">0 g</dd><dt>protein</dt></div>
+      <div><dd data-k="water">0 L</dd><dt>water</dt></div>
+      <div><dd data-k="steps">0</dd><dt>steps</dt></div>
+      <div><dd data-k="sets">0</dd><dt>sets lifted</dt></div>
+    </dl>
+  </section>
+  <section id="todo"><h1>Next</h1><ol id="next"></ol><p id="calm" hidden>Nothing needs you right now.</p><a class="more" href="/tools">Goals, focus timer and export</a></section>
+  <aside id="sheet" inert><header><h2></h2><button class="x">Close</button></header><p class="top"><b class="stat"></b><span class="lab"></span></p><ul></ul><a href="/"></a></aside>
+  <form id="bar" autocomplete="off">
+    <p id="say" role="status"><span></span> <button id="undo" type="button" hidden>Undo</button></p>
+    <input id="ask" aria-label="Log something or open a page" placeholder="Log anything: 500ml water, barbell bench 60kg 3x8, slept 7.5h 4/5" maxlength="200" spellcheck="false">
+  </form>
+  <p id="lost" role="alert">ASFA isn’t answering. It will reconnect by itself.</p>
+</main>
+<script src="{{ url_for('static', filename='js/hive.js') }}"></script>
+</body>
+</html>

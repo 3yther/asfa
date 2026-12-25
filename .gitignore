@@ -49,3 +49,5 @@ static/cv/
 # locally, never committed — this repository is public. scripts/seed_interview_qa.py
 # skips cleanly and exits 0 when it is absent.
 interview_qa_seed.json
+
+frontend/node_modules

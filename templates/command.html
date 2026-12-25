@@ -151,6 +151,13 @@
   #finance-card .fin-bal-trend.down { color: var(--red); }
   #finance-card select.fin-input { text-transform: uppercase; }
 </style>
+{% if not is_guest %}
+{# Nothing behind these can answer any more: the trading services were hosted on Railway, and Google,
+   Spotify, news, weather and the AI briefing have no working key. Hidden, not deleted, so any of them
+   can come back by removing its id here once it is connected again. #}
+<style>#bots-card,#market-card,#systems-card,#validation-card,#calendar-card,#inbox-card,#news-card,#briefing-card,
+#spotify-chip,#weather-chip,.weather-val,.orb-stage,#scout-card{display:none!important}</style>
+{% endif %}
 </head>
 <body class="nav-with-mission">
 
