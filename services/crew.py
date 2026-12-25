@@ -166,7 +166,9 @@ def ghost():
         out.append(_f(f"{r['food_name']} is logged {r['n']} times at the same minute", _nice(r["date"]), "act", "/nutrition"))
     for r in _rows("SELECT date, food_name, calories, protein, carbs, fat FROM meals WHERE calories > 50 ORDER BY date DESC, id DESC"):
         est = 4 * float(r["protein"] or 0) + 4 * float(r["carbs"] or 0) + 9 * float(r["fat"] or 0)
-        if est and abs(est - float(r["calories"])) > max(150, .45 * float(r["calories"])):
+        if float(r["calories"]) > 5000:
+            out.append(_f(f"{r['food_name']} is logged at {float(r['calories']):,.0f} calories", f"{_nice(r['date'])}, probably a typing slip. Its macros add up to {est:,.0f}", "act", "/nutrition"))
+        elif est and abs(est - float(r["calories"])) > max(150, .45 * float(r["calories"])):
             out.append(_f(f"{r['food_name']}: calories don't match its macros", f"{_nice(r['date'])}, {float(r['calories']):.0f} logged, macros add up to {est:.0f}", "note", "/nutrition"))
         if len(out) >= 7:
             break
@@ -213,7 +215,8 @@ def pyro():
 def pixel():
     """Keeps the shelf looking right: finds bottles with no picture."""
     rows = db.get_fragrances()
-    miss = [r for r in rows if not r.get("image_url")]
+    from services.scent_images import has_picture
+    miss = [r for r in rows if not has_picture(r)]
     if not miss:
         return "Every bottle has its picture", [_f(f"{_n(len(rows), 'bottle')} on the shelf", level="ok", page="/fragrances")]
     return f"{_n(len(miss), 'bottle')} without a picture", [_f(r["name"], r["brand"], "note", "/fragrances") for r in miss]
@@ -302,7 +305,7 @@ def forge():
     gap = (_today() - last).days
     items = [x[2] for x in out[:10]]
     if gap >= 14:
-        items.insert(0, _f(f"It's been {gap} days, so start at about 85% of these", "Build back over two weeks", "act", "/gym"))
+        items.insert(0, _f(f"{gap} days since your last logged workout", "If you've had a break, start at about 85% of these", "act", "/gym"))
     return "Targets ready for your next session", items
 
 

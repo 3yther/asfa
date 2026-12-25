@@ -153,18 +153,24 @@ def use(f, i, folder, need_plain=False):
     return url
 
 
+def has_picture(f):
+    """A saved address isn't enough: the file behind it can be gone, as it was after leaving Railway."""
+    u = (f.get("image_url") or "").split("?")[0]
+    return bool(u) and (not u.startswith("/static/") or os.path.exists(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), u.lstrip("/"))))
+
+
 def fill_missing(folder):
     """Give every bottle without a picture the best clean one. Returns (found, still missing) names."""
     done, left = [], []
     for f in db.get_fragrances():
-        if f.get("image_url"):
+        if has_picture(f):
             continue
         try:
             n = len(results(f))
         except PictureError as e:
             logger.warning("no pictures for %s: %s", f["name"], e)
             n = 0
-        for i in range(min(n, 9)):
+        for i in range(min(n, 14)):
             try:
                 use(f, i, folder, need_plain=True)
                 done.append(f["name"])
