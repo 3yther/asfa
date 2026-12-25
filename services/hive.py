@@ -79,7 +79,8 @@ def _body(today):
 
 def _open_roles(today):
     rows = _rows("SELECT title, company, closing_date, found_date, status FROM scout_jobs "
-                 "WHERE listing_type = 'apprenticeship' AND archived_at IS NULL")
+                 "WHERE listing_type = 'apprenticeship' AND archived_at IS NULL "
+                 "AND (level IS NULL OR level >= 4) AND COALESCE(needs_review, 0) = 0")
     live = [r for r in rows if (r["status"] or "open") != "closed" and (not r["closing_date"] or str(r["closing_date"])[:10] >= today)]
     return sorted(live, key=lambda r: str(r["closing_date"] or "9999"))
 

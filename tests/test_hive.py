@@ -96,3 +96,12 @@ def test_log_needs_the_csrf_token(client):
     r = client.post("/api/hive/log", json={"text": "500ml water"}, headers=client.tok).get_json()
     assert r["ok"]
     assert client.post("/api/hive/undo", json=r["undo"], headers=client.tok).get_json()["ok"]
+
+
+def test_scout_never_hands_postgres_a_bool_for_an_integer_column():
+    """SQLite takes True for an INTEGER; Postgres stops the whole scan."""
+    import inspect
+    from services import apprenticeships
+    src = inspect.getsource(apprenticeships)
+    line = next(l for l in src.splitlines() if "row.needs_review =" in l)
+    assert "int(" in line

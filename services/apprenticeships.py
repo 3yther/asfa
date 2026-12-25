@@ -208,7 +208,7 @@ def _persist_vacancies(raws, employer, new_bucket, employers=None,
         row.starred = bool(matched) or bool(
             scout_config.matched_watchlist_employer(
                 raw.employer_name_raw, watchlist=watchlist))
-        row.needs_review = bool(getattr(verdict, "review", False))
+        row.needs_review = int(bool(getattr(verdict, "review", False)))  # an INTEGER column: Postgres refuses a bool
         row.review_standard = verdict.detail if row.needs_review else ""
         # The keyword passes no longer apply a level floor, so Level 2/3 roles
         # are now PERSISTED — they are real listings and worth having on the
