@@ -443,7 +443,7 @@ def init_db():
                     "INTEGER DEFAULT 1")
 
         # Entrance theme (Settings → Display & Preferences). Global, single-row
-        # choice of what plays on login: 'none' | 'cosmos' | 'samurai'.
+        # choice of what plays on login: 'none' | 'cosmos'.
         # Supersedes the boolean cosmos_enabled column from the previous
         # migration — three cases, in order:
         #   1. Fresh DB (neither column exists): add entrance_theme fresh.
@@ -8947,11 +8947,11 @@ def update_notification_prefs(user_id: int = DEFAULT_USER_ID, **fields) -> dict:
     return get_notification_prefs(user_id)
 
 
-ENTRANCE_THEMES = ("none", "cosmos", "samurai")
+ENTRANCE_THEMES = ("none", "cosmos")   # an old saved "samurai" reads as "cosmos"
 
 
 def get_entrance_theme(user_id: int = DEFAULT_USER_ID) -> str:
-    """Which entrance plays on login: 'none' | 'cosmos' | 'samurai'.
+    """Which entrance plays on login: 'none' | 'cosmos'.
     Defaults to 'cosmos' on a fresh/empty DB, a NULL column, or an
     unrecognised stored value. Never raises."""
     ph = "%s" if USE_POSTGRES else "?"

@@ -289,8 +289,7 @@
   // ── Display & Preferences ───────────────────────────────────────────────────
   // Entrance theme: what plays on login. Saves immediately on change (the
   // choice itself is instant); the command page reads the same setting
-  // server-side to gate the Cosmos overlay, and login() reads it to decide
-  // whether to redirect to /samurai-theme — both take effect next login, not
+  // server-side to gate the Cosmos overlay. It takes effect next login, not
   // on the running session, so the copy below says so rather than implying
   // an instant visual change.
   (function initDisplayPrefs() {
@@ -300,7 +299,6 @@
     const THEMES = [
       ["none", "None", "Skip to dashboard"],
       ["cosmos", "Cosmos", "Cinematic black-hole entrance"],
-      ["samurai", "Samurai", "Ghost of Tsushima style"],
     ];
 
     function render(current) {
@@ -332,14 +330,6 @@
             const r = await apiSend("/api/settings/entrance-theme", "POST",
               { entrance_theme: chosen });
             render(r.entrance_theme);
-            // Instant color-scheme preview on THIS page, no reload — every
-            // other page picks up the right palette server-side on its own
-            // next render (see the ui_theme context processor in app.py),
-            // this just avoids making the user leave Settings to see it.
-            const themeLink = document.getElementById("theme-css");
-            if (themeLink) {
-              themeLink.href = `/static/css/themes/${r.entrance_theme === "samurai" ? "samurai" : "cyberpunk"}.css`;
-            }
             toast(`Entrance theme updated to ${label}`, GREEN);
           } catch (err) {
             render(current);  // revert the visual on failure

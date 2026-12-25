@@ -40,7 +40,7 @@
   #bodycomp-card .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   /* Sleep & Recovery — Apple Watch (BODY tab). #sleep-card below is the
      separate "Sleep Log" on HABITS. Every colour goes through a theme token, so
-     this card follows the samurai/cyberpunk palettes like everything else. */
+     this card follows the palette like everything else. */
   #recovery-card .rc-top { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; margin-top: 10px; }
   #recovery-card .readout-l { font-size: 30px; line-height: 1.1; }
   #recovery-card .rc-stages { display: flex; height: 7px; gap: 2px; margin-top: 10px; border-radius: 3px; overflow: hidden; }
@@ -168,7 +168,7 @@
      prefers-reduced-motion. Removes itself from the DOM on ENTER.
      Gated by the entrance-theme preference (Settings → Display &
      Preferences): only shown when it's set to "cosmos", so neither this
-     overlay nor its scripts render for "none" or "samurai" — the page lands
+     overlay nor its scripts render for "none" — the page lands
      straight on the dashboard with no flash. -->
 {% if entrance_theme == 'cosmos' %}
 <div id="bh-landing" class="bh-landing" aria-hidden="true">

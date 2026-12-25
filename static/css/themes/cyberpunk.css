@@ -1,12 +1,12 @@
 /* ── Cyberpunk theme (default) ────────────────────────────────────────────
    Restates style.css's own baseline values explicitly, rather than relying
    on "whatever's undefined" — this file is the canonical definition of what
-   "cyberpunk" means, symmetrical with samurai.css. Loaded after style.css,
+   "cyberpunk" means. Loaded after style.css,
    so an identical :root here is a no-op today but stays authoritative if
    style.css's defaults ever drift. Only brand/identity + surface colors are
    themed; semantic status colors (--green/--red/--warn/--online/--alert)
    are deliberately left alone in both theme files — "error" should still
-   read as an error regardless of theme. See samurai.css for the pairing. */
+   read as an error regardless of theme. */
 :root {
   --bg:            #000408;
   --card-bg:       rgba(9, 15, 24, 0.55);
@@ -31,7 +31,7 @@
      style.css previously hardcoded as dark rgba() literals — invisible to the
      theme system, so a light theme stayed dark no matter what the palette
      said. Values here reproduce the original literals, so the cyberpunk look
-     is unchanged; samurai.css flips them. */
+     is unchanged. */
   --surface-chrome: rgba(0, 4, 8, 0.94);    /* header, navs, status/mission bars */
   --surface-raised: rgba(0, 4, 12, 0.97);   /* toasts, notif panel, banners */
   --surface-inset:  rgba(0, 0, 0, 0.35);    /* terminal, article + draft wells */

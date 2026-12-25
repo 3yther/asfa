@@ -12,7 +12,7 @@ const canvas = $('#hive');
 const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 gl.setClearColor(0x05080d, 1);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 1, .1, 80), mind = new THREE.Group(); scene.add(mind);
-const U = { uT: { value: 0 }, uIn: { value: still ? 1 : 0 }, uPx: { value: 1 }, uFocus: { value: -1 }, uDim: { value: 0 }, uRing: { value: new THREE.Vector4(0, 0, 0, -99) }, uHot: { value: -1 }, uBuzz: { value: 0 }, uAsp: { value: 1 } };
+const U = { uT: { value: 0 }, uIn: { value: still ? 1 : 0 }, uPx: { value: 1 }, uFocus: { value: -1 }, uDim: { value: 0 }, uRing: { value: new THREE.Vector4(0, 0, 0, -99) }, uHot: { value: -1 }, uBuzz: { value: 0 }, uAsp: { value: 1 }, uTouch: { value: new THREE.Vector3(9, 9, 0) } };
 
 // Everything flies in from the dark and settles, then breathes. `area` is -1 for the core.
 const MOVE = `uniform float uT,uIn,uPx,uFocus,uDim,uHot; uniform vec4 uRing; attribute vec3 from; attribute float area,seed,fire;
@@ -21,23 +21,26 @@ const MOVE = `uniform float uT,uIn,uPx,uFocus,uDim,uHot; uniform vec4 uRing; att
   float ring(vec3 p){ float d=length(p-uRing.xyz),r=(uT-uRing.w)*3.4; return exp(-pow((d-r)*2.6,2.))*exp(-(uT-uRing.w)*.7)*step(0.,uT-uRing.w); }
   // a nerve firing: a hard flash, a quick fall, and a faint afterglow
   float zap(){ float d=uT-fire; return step(0.,d)*(exp(-d*11.)+.28*exp(-d*2.6)); }
+  // the pointer: cells near it wake up, brightest on the side facing you
+  uniform vec3 uTouch; uniform float uAsp;
+  float touch(vec4 g,float mz){ vec2 d=(g.xy/g.w-uTouch.xy)*vec2(uAsp,1.); float r=dot(d,d); return uTouch.z*(exp(-r*95.)+.3*exp(-r*20.))*smoothstep(-13.4,-10.4,mz); }
   float lit(float a){ return mix(1.,(a==uFocus)?1.25:(a<0.?.3:.12),uDim); }`;
 const add = { transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending };
 const dotMat = new THREE.ShaderMaterial({ ...add, uniforms: U,
   vertexShader: MOVE + `attribute vec3 color; attribute float size,idx; varying vec3 vC; varying float vA,vS;
     void main(){ vec3 p=place(position,from,seed,area); float g=ring(p),h=step(abs(idx-uHot),.5),z=zap(); vC=mix(color,vec3(1.,.93,.8),clamp(g*.8+h,0.,1.)); vC=mix(vC,vec3(.72,.93,1.),clamp(z*1.3,0.,1.));
-      float tw=.72+.28*sin(uT*(.8+seed*2.2)+seed*60.); vec4 m=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m;
-      float s=size*(1.+g*1.5+h*1.2)+z*(area<0.?2.5:3.8); vS=s; gl_PointSize=min(120.,s*uPx*58./-m.z); vA=(tw+g*1.4+h+z*1.9)*lit(area)*smoothstep(0.,.25,uIn)*smoothstep(-26.,-9.,m.z); }`,
+      float tw=.72+.28*sin(uT*(.8+seed*2.2)+seed*60.); vec4 m=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; float q=touch(gl_Position,m.z); vC=mix(vC,vec3(.86,.96,1.),clamp(q*.8,0.,1.));
+      float s=size*(1.+g*1.5+h*1.2+q*1.25)+z*(area<0.?2.5:3.8); vS=s; gl_PointSize=min(120.,s*uPx*58./-m.z); vA=(tw+g*1.4+h+z*1.9+q*1.5)*lit(area)*smoothstep(0.,.25,uIn)*smoothstep(-26.,-9.,m.z); }`,
   fragmentShader: `varying vec3 vC; varying float vA,vS; void main(){ vec2 p=gl_PointCoord*2.-1.; float r=dot(p,p); if(r>1.)discard;
       float core=exp(-r*20.),halo=exp(-r*4.)*(1.-r); gl_FragColor=vec4(vC*(core*2.2+halo*.55),vA); }` });
 const lineMat = new THREE.ShaderMaterial({ ...add, uniforms: U,
-  vertexShader: MOVE + `attribute vec3 color; attribute float a,t,lane; varying vec3 vC; varying float vA,vT,vL,vR,vZ;
-    void main(){ vec3 p=place(position,from,seed,area); vR=ring(p); vZ=zap(); vC=color; vT=t; vL=lane; vec4 m=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m;
+  vertexShader: MOVE + `attribute vec3 color; attribute float a,t,lane; varying vec3 vC; varying float vA,vT,vL,vR,vZ,vQ;
+    void main(){ vec3 p=place(position,from,seed,area); vR=ring(p); vZ=zap(); vC=color; vT=t; vL=lane; vec4 m=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; vQ=touch(gl_Position,m.z);
       vA=a*lit(area)*smoothstep(.55,1.,uIn)*smoothstep(-26.,-9.,m.z); }`,
   // lane<0: a plain thread. lane>=0: a nerve, with sparks running along it.
-  fragmentShader: `uniform float uT; varying vec3 vC; varying float vA,vT,vL,vR,vZ; void main(){ float s=0.; vec3 c=vC;
+  fragmentShader: `uniform float uT; varying vec3 vC; varying float vA,vT,vL,vR,vZ,vQ; void main(){ float s=0.; vec3 c=vC;
       if(vL>=0.){ float f=fract(uT*(.16+.05*fract(vL*3.7))+fract(vL*.618)),d=vT-f; s=exp(-d*d*(d<0.?900.:6000.))*7.; c=mix(c,vec3(1.,.95,.85),clamp(s*.2,0.,1.)); }
-      c=mix(c,vec3(.7,.93,1.),clamp(vZ*1.5,0.,1.)); gl_FragColor=vec4(c*(1.+s+vR*7.+vZ*9.),vA); }` });
+      c=mix(c,vec3(.7,.93,1.),clamp(vZ*1.5+vQ*.8,0.,1.)); gl_FragColor=vec4(c*(1.+s+vR*7.+vZ*9.+vQ*5.),vA); }` });
 
 function cloud(list) {
   const g = new THREE.BufferGeometry(), f = (k, n, fn) => g.setAttribute(k, new THREE.Float32BufferAttribute(list.flatMap(fn), n));
@@ -129,6 +132,15 @@ function electric(dt) { if (still || U.uIn.value < .95) return; wait -= dt; stor
   if (storm < 0) { left = 7 + Math.random() * 8 | 0; storm = 8 + Math.random() * 13; }
   if (wait < 0) { const r = Math.random(); if (left > 0) { left--; strike(r < .45); if (r > .72) reach(Math.random() * hubs.length | 0); wait = .03 + Math.random() * .13; } else { if (r < .55) impulse(web.pts[Math.random() * web.pts.length | 0], 8 + Math.random() * 9); else if (r < .85) strike(false); else if (r < .93) strike(true); else reach(Math.random() * hubs.length | 0, Math.random() < .5); wait = .1 - Math.log(1 - Math.random()) * .42; } }
   buzz *= Math.exp(-dt * 3.4); U.uBuzz.value = buzz; }
+// Your pointer is a finger on a plasma globe: cells light under it, and it draws sparks to itself as it moves.
+let near2 = [], look2 = 0, want = 0, gone = 0, spark = 0; const m3 = new THREE.Matrix4(), v4 = new THREE.Vector3(), finger = new THREE.Vector3();
+function under() { near2 = []; m3.multiplyMatrices(cam.matrixWorldInverse, mind.matrixWorld); const f = H0 / 2 / Math.tan(cam.fov * Math.PI / 360); let bz = -99; for (const o of web.pts) { v4.copy(o.p).applyMatrix4(m3); const x = W / 2 + v4.x / -v4.z * f, y = H0 / 2 - v4.y / -v4.z * f, d = Math.hypot(x - px, y - py) / H0; if (d < .062) { near2.push([o, d, v4.z]); if (v4.z > bz) { bz = v4.z; finger.copy(o.p); } } }
+  near2 = near2.filter(q => q[2] > bz - .9); }
+function play(dt) { look2 -= dt; if (look2 < 0) { look2 = .05; if (px >= 0 && focus < 0 && !drag && U.uIn.value > .95) under(); else near2 = []; want = near2.length > 2 ? 1 : 0; }
+  const t = U.uTouch.value; t.x = px / W * 2 - 1; t.y = 1 - py / H0 * 2; t.z += (want - t.z) * Math.min(1, dt * (want ? 9 : 4)); if (!want || still) { gone = 0; return; }
+  gone += Math.hypot(px - (play.x ?? px), py - (play.y ?? py)); play.x = px; play.y = py; spark -= dt;
+  if (spark < 0) { const o = near2[Math.random() * near2.length | 0][0], fast = gone > 14; impulse(o, fast ? 7 : 4); if (Math.random() < (fast ? .8 : .45)) { const e = near(finger, .25, fast ? 1.05 : .7); arc(finger, e.p, .13 + Math.random() * .13, fast ? .8 : .55); } gone = 0; spark = fast ? .07 + Math.random() * .06 : .16 + Math.random() * .3; } }
+function zapHere() { if (still || !near2.length) return false; for (let i = 0; i < 5; i++) { const e = near(finger, .5, 2); arc(finger, e.p, .22 + Math.random() * .25, 1); impulse(e, 10); } impulse(near2[0][0], 24); buzz = 1; return true; }
 function burn(dt) { let v = 0; const P = bA.position.array, O = bA.other.array, S = bA.side.array, T = bA.heat.array; bolts.forEach((b, i) => { if (!b) return; b.t += dt; if (b.t > b.life) { bolts[i] = null; return; } b.re -= dt; if (b.re < 0) { crooked(b); b.re = .035 + Math.random() * .04; b.fl = .55 + Math.random() * .45; }
     const f = 1 - b.t / b.life, grow = Math.min(1, b.t / .05) * SEG; for (let j = 0; j < Math.min(SEG, Math.ceil(grow)); j++) { const a = b.jag[j], c = b.jag[j + 1]; for (let q = 0; q < 4; q++) { const e = q < 2 ? a : c, z = q < 2 ? c : a; P.set([e.x, e.y, e.z], v * 3); O.set([z.x, z.y, z.z], v * 3); S[v * 2] = q % 2 ? 1 : -1; S[v * 2 + 1] = q < 2 ? 1 : -1; T[v] = b.power * b.fl * Math.sqrt(f) * Math.min(1, (SEG - j) / 4 + .25); v++; } } });
   boltGeo.setDrawRange(0, v / 4 * 6); if (v) for (const k in bA) { bA[k].needsUpdate = true; } }
@@ -148,7 +160,7 @@ function size() { W = innerWidth; H0 = innerHeight; const r = Math.min(devicePix
 addEventListener('resize', size); size();
 canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, m: 0 }; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', e => { px = e.clientX; py = e.clientY; mx = px / W * 2 - 1; my = py / H0 * 2 - 1; if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; vs = dx * .0035; spin += vs; tilt = clamp(tilt + dy * .003, -.7, .7); });
-canvas.addEventListener('pointerup', () => { const click = drag && drag.m < 6; drag = null; if (!click) return; if (hot >= 0) look(nodes[hot].h); else if (focus >= 0) look(-1); });
+canvas.addEventListener('pointerup', () => { const click = drag && drag.m < 6; drag = null; if (!click) return; if (hot >= 0) look(nodes[hot].h); else if (focus >= 0) look(-1); else zapHere(); });
 canvas.addEventListener('pointerleave', () => { px = -9; });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && focus >= 0) { e.preventDefault(); look(-1); } }, true);
 $('#sheet .x').onclick = () => look(-1);
@@ -158,7 +170,7 @@ function pick() { let b = -1, bd = 17 * 17; if (px >= 0 && !drag) nodes.forEach(
   if (hot >= 0) { const [x, y] = at(nodes[hot].p); tip.style.transform = `translate(${Math.min(x + 16, W - 300)}px,${y - 12}px)`; } }
 
 function step(dt) {
-  U.uT.value += dt; U.uIn.value = Math.min(1, U.uIn.value + dt / 2.1); electric(dt); burn(dt); U.uDim.value += ((focus >= 0 ? 1 : 0) - U.uDim.value) * Math.min(1, dt * 5);
+  U.uT.value += dt; U.uIn.value = Math.min(1, U.uIn.value + dt / 2.1); electric(dt); play(dt); burn(dt); U.uDim.value += ((focus >= 0 ? 1 : 0) - U.uDim.value) * Math.min(1, dt * 5);
   if (!drag) { vs *= Math.exp(-dt * 2.5); spin += vs + (still || focus >= 0 ? 0 : dt * .035 * Math.cos(U.uT.value * .11)); if (focus < 0) tilt += (.06 - tilt) * dt * .4; }
   mind.rotation.set(tilt, spin, 0); mind.updateMatrixWorld();
   dials.forEach((d, i) => { d.rotation.z += dt * (i ? -.03 : .045); d.material.opacity = .32 * U.uIn.value * (1 - U.uDim.value * .8); });
@@ -191,4 +203,4 @@ function clock() { const d = new Date(); $('#hm').textContent = d.toLocaleTimeSt
 
 mind.add(glow, ...core(), ...dials, boltMesh); clock();
 load().then(() => { requestAnimationFrame(t => { last = t; frame(t); }); }); setInterval(() => { if (!document.hidden) load(); }, 60000);
-window.hive = { strike, reach, step, draw: () => gl.render(scene, cam), look, U, load, nodes: () => nodes.length };
+window.hive = { zapHere, near: () => near2.length, strike, reach, step, draw: () => gl.render(scene, cam), look, U, load, nodes: () => nodes.length };

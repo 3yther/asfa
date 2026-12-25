@@ -604,13 +604,7 @@ def _inject_csrf_token():
 
 
 # ── Global UI theme ──────────────────────────────────────────────────────────
-# The entrance-theme setting also drives the app-wide colour palette (see
-# static/css/themes/): 'samurai' gets cream/gold, everything else ('none',
-# 'cosmos' — and guests/anonymous visitors, who have no setting) gets the
-# default 'cyberpunk' palette. Computed here rather than per-route so every
-# template that links css/style.css picks it up automatically. Guarded on
-# `authed` to skip the DB lookup on public/guest pages, where it's always
-# 'cyberpunk' anyway.
+# The base palette every page starts from (static/css/themes/cyberpunk.css); after.css has the final word.
 @app.context_processor
 def _inject_ui_theme():
     theme = "cyberpunk"
@@ -622,10 +616,7 @@ def _inject_ui_theme():
     menu_url = "/"
     if session.get("authed"):
         entrance = db.get_entrance_theme(db.DEFAULT_USER_ID)
-        theme = "samurai" if entrance == "samurai" else "cyberpunk"
-        if entrance == "samurai":
-            menu_url = url_for("samurai_theme")
-        elif entrance == "cosmos":
+        if entrance == "cosmos":
             menu_url = url_for("cosmos_theme")
     return {"ui_theme": theme, "menu_url": menu_url,
             "mail_url": os.environ.get("MAIL_URL", "https://mail.google.com/")}
@@ -650,12 +641,10 @@ def _login_next_url():
 
 
 def _render_login(error=None, next_url="/", status=200, notice=None):
-    """Render the login page in whichever entrance theme is active. `notice` is
+    """Render the login page. `notice` is
     a non-error informational message (e.g. "check your email") — kept separate
     from `error` so the templates can style them differently if needed."""
-    entrance_theme = db.get_entrance_theme(db.DEFAULT_USER_ID)
-    template = "samurai-login.html" if entrance_theme == "samurai" else "login.html"
-    return render_template(template, error=error, next_url=next_url, notice=notice), status
+    return render_template("login.html", error=error, next_url=next_url, notice=notice), status
 
 
 def _start_session():
@@ -670,15 +659,6 @@ def _start_session():
 
 
 def _post_login_redirect(next_url):
-    # Only the default landing (no deep link the user was trying to reach) is
-    # subject to the entrance-theme choice — a bookmarked or shared link
-    # (?next=/gym) always wins. Cosmos plays inline on /command itself
-    # (unchanged, gated by entrance_theme there); only 'samurai' needs an
-    # actual redirect, to its own full-page route. The entry=1 flag marks this
-    # as a login-originated visit so the samurai page knows to play its slash
-    # transition — it never fires on a plain navigation to /samurai-theme.
-    if next_url == "/" and db.get_entrance_theme(db.DEFAULT_USER_ID) == "samurai":
-        return redirect(url_for("samurai_theme", entry=1))
     return redirect(next_url)
 
 
@@ -982,10 +962,7 @@ def _tools_page():
         spotify_connected=spotify.is_connected(),
         # Entrance theme (Settings → Display & Preferences). Only 'cosmos'
         # means anything to this template — it gates the inline black-hole
-        # overlay, unchanged from before. 'samurai' never reaches /command
-        # directly (login redirects it to /samurai-theme instead; see
-        # login()); 'none' and 'samurai' both just render the plain
-        # dashboard here. See templates/command.html.
+        # overlay.
         entrance_theme="none",
     )
 
@@ -1064,21 +1041,7 @@ def system():
     return render_template("system.html", active="system")
 
 
-# ── Samurai entrance screen ────────────────────────────────────────────────────
-# Standalone cinematic landing (Three.js grass field + katana). Session-gated
-# like every other page; it renders its own full-screen layout rather than the
-# shared nav, so it deliberately skips nav.html.
-
-@app.route("/samurai-theme")
-def samurai_theme():
-    return render_template("samurai.html", active="samurai")
-
-
-# Cosmos's sibling of /samurai-theme: the same nine-item menu and navigation
-# contract, rendered over the Gargantua lensing shader instead of the grass
-# field. Persistent (you can come back to it from the logo), not a one-shot
-# entrance — the pre-dashboard black-hole animation on /command is separate and
-# unchanged.
+# The full-screen menu: the black hole with the pages listed beside it. The ASFA logo leads back here.
 @app.route("/cosmos-theme")
 def cosmos_theme():
     return render_template("cosmos.html", active="cosmos")
@@ -1207,10 +1170,8 @@ def api_settings_notifications():
 
 
 # ── Settings: Display & Preferences ─────────────────────────────────────────────
-# Which entrance plays on login: 'none' | 'cosmos' | 'samurai'. Cosmos plays
-# inline on /command itself (unchanged); samurai redirects to its own full
-# page (see login()); none skips straight to the dashboard. Default 'cosmos'.
-# Auth-gated + CSRF like every write.
+# Which entrance plays on login: 'none' | 'cosmos'. Cosmos plays
+# inline on /command itself.
 
 @app.route("/api/settings/entrance-theme", methods=["GET", "POST"])
 def api_settings_entrance_theme():
