@@ -11,9 +11,10 @@ Design: tools call the ASFA `database` layer DIRECTLY (not the Flask HTTP API),
 so there's no auth cookie/CSRF dance and no need to boot Flask + the scheduler
 + Telegram bot in this subprocess.
 
-Auth: write tools require a `token` argument matching ASFA_MCP_TOKEN (which
-defaults to APP_PASSWORD). If neither is set, write tools refuse — reads stay
-open since stdio access is already local/trusted.
+Auth: with ASFA_MCP_TRUST_LOCAL=1 (set it only in the config of a client on the
+owner's own machine) write tools work without a token, so the passphrase never
+has to travel through a chat. Otherwise they require a `token` argument matching
+ASFA_MCP_TOKEN (which defaults to APP_PASSWORD), and refuse if neither is set.
 
 Run manually:   python scripts/asfa_mcp.py
 Claude Desktop: add to claude_desktop_config.json (see README note below).
@@ -38,7 +39,9 @@ _WRITE_TOKEN = os.environ.get("ASFA_MCP_TOKEN") or os.environ.get("APP_PASSWORD"
 
 
 def _check_token(token: str) -> bool:
-    """Constant-time comparison; writes are refused if no token is configured."""
+    """True if this client may write (trusted local client, or a valid token)."""
+    if os.environ.get("ASFA_MCP_TRUST_LOCAL") == "1":
+        return True
     return bool(_WRITE_TOKEN) and hmac.compare_digest(token or "", _WRITE_TOKEN)
 
 
@@ -188,6 +191,255 @@ def move_scout_job(job_id: int, stage: str, token: str = "") -> dict:
     if not job:
         return {"ok": False, "error": f"no pipeline job with id {job_id}"}
     return {"ok": True, "id": job_id, "stage": stage}
+
+
+# ── Daily logging: "tell Claude, ASFA is updated" ────────────────────────────
+# Every write returns the row id(s), so delete_entry can undo it.
+
+_DENIED = {"ok": False, "error": "unauthorized — pass a valid write token"}
+
+
+def _day(value: str = "") -> str:
+    """'' / 'today' / 'yesterday' / YYYY-MM-DD → YYYY-MM-DD in ASFA's timezone.
+    Future dates are rejected: a log entry is something that already happened."""
+    today = datetime.strptime(db.today_str(), "%Y-%m-%d").date()
+    v = (value or "today").strip().lower()
+    if v == "today":
+        return today.isoformat()
+    if v == "yesterday":
+        return (today - timedelta(days=1)).isoformat()
+    d = datetime.strptime(v, "%Y-%m-%d").date()
+    if d > today:
+        raise ValueError(f"{v} is in the future")
+    return d.isoformat()
+
+
+def _in_range(name, value, low, high):
+    value = float(value)
+    if not low <= value <= high:
+        raise ValueError(f"{name} must be between {low} and {high}, got {value}")
+    return value
+
+
+def _rows(sql: str, params=()) -> list:
+    with db.get_db() as conn:
+        cur = conn.cursor()
+        cur.execute(sql if db.USE_POSTGRES else sql.replace("%s", "?"), params)
+        return [dict(r) for r in cur.fetchall()]
+
+
+def _newest_id(table: str, day: str):
+    rows = _rows(f"SELECT MAX(id) AS id FROM {table} WHERE date = %s", (day,))
+    return rows[0]["id"] if rows else None
+
+
+def _find_exercise(name: str):
+    """(exercise, None) for one clear match, else (None, candidate names)."""
+    rows = db.get_all_exercises()
+    want = " ".join((name or "").lower().split())
+    exact = [r for r in rows if r["name"].lower() == want]
+    if exact:
+        return exact[0], None
+    words = want.split()
+    hits = [r for r in rows if words and all(w in r["name"].lower() for w in words)]
+    return (hits[0], None) if len(hits) == 1 else (None, [r["name"] for r in hits or rows])
+
+
+@mcp.tool()
+def get_day(date: str = "today") -> dict:
+    """Everything logged in ASFA for one day (today, yesterday or YYYY-MM-DD),
+    with entry ids. Check this before logging, to avoid duplicates."""
+    d = _day(date)
+    meals = [{k: m.get(k) for k in ("id", "time", "food_name", "protein", "carbs", "fat", "calories")}
+             for m in db.get_meals(d)]
+    db.get_recent_transactions(1), db.get_steps_day_total(d)  # create lazy tables
+    sets = _rows("SELECT s.id AS session_id, g.id AS set_id, e.name AS exercise, g.weight_kg, g.reps, g.rpe "
+                 "FROM gym_sessions s JOIN gym_sets g ON g.session_id = s.id "
+                 "JOIN gym_exercises e ON e.id = g.exercise_id WHERE s.date = %s ORDER BY g.id", (d,))
+    return json.loads(json.dumps({
+        "date": d, "meals": meals, "macros": db.get_daily_macros(d),
+        "water_ml": db.get_water_logged(d), "sleep": db.get_sleep(d),
+        "steps": db.get_steps_day_total(d), "gym_sets": sets,
+        "cardio": [c for c in db.get_recent_cardio_sessions(50) if str(c.get("date")) == d],
+        "body_weight": _rows("SELECT id, weight_kg FROM gym_body_stats WHERE date = %s", (d,)),
+        "spending": _rows("SELECT id, amount, category, note FROM spending WHERE date = %s", (d,)),
+    }, default=str))
+
+
+@mcp.tool()
+def log_meal(food_name: str, protein: float, carbs: float, fat: float,
+             calories: float = 0, date: str = "today", time: str = "",
+             estimated: bool = True, token: str = "") -> dict:
+    """Log one food or meal with grams of protein, carbs and fat. calories=0 works
+    them out from the macros. Set estimated=False only when the numbers came from
+    a label or from the user, not from a guess."""
+    if not _check_token(token):
+        return _DENIED
+    d = _day(date)
+    for n, v in (("protein", protein), ("carbs", carbs), ("fat", fat)):
+        _in_range(n, v, 0, 1000)
+    row, err = db.log_meal(d, food_name, protein, carbs, fat, time=time or None,
+                           calories=_in_range("calories", calories, 0, 10000) or None,
+                           notes="via Claude (estimated)" if estimated else "via Claude")
+    if err:
+        return {"ok": False, "error": err}
+    return {"ok": True, "kind": "meal", "id": row["id"], "date": d,
+            "calories": row["calories"], "day_totals": db.get_daily_macros(d)}
+
+
+@mcp.tool()
+def log_water(ml: int, date: str = "today", token: str = "") -> dict:
+    """Add water in ml to a day. Use a negative number to correct a mistake."""
+    if not _check_token(token):
+        return _DENIED
+    d, ml = _day(date), int(_in_range("ml", ml, -5000, 5000))
+    if db.get_water_logged(d) + ml < 0:
+        return {"ok": False, "error": "that would take the day's water below zero"}
+    db.log_water(d, ml)
+    db.log_hydration(d, ml)
+    if ml > 0 and d == _day():
+        db.kv_set("last_water_ts", datetime.now().isoformat())
+    return {"ok": True, "date": d, "added_ml": ml, "day_total_ml": db.get_water_logged(d)}
+
+
+@mcp.tool()
+def log_sleep(hours: float, quality: int, date: str = "today", notes: str = "",
+              token: str = "") -> dict:
+    """Log a night's sleep against the morning the user woke up. quality is 1-5:
+    ask the user rather than guessing. Refuses if that night is already logged."""
+    if not _check_token(token):
+        return _DENIED
+    d = _day(date)
+    row, err = db.log_sleep_entry(d, _in_range("hours", hours, 0.5, 24),
+                                  int(_in_range("quality", quality, 1, 5)), notes=notes or None)
+    if err:
+        return {"ok": False, "error": f"sleep for {d} is already logged", "existing": db.get_sleep(d)}
+    db.log_sleep(d, hours)
+    return {"ok": True, "kind": "sleep", "id": row["id"], "date": d, "hours": hours}
+
+
+@mcp.tool()
+def log_steps(steps: int, date: str = "today", token: str = "") -> dict:
+    """Add steps to a day's total (it adds, so check get_day first)."""
+    if not _check_token(token):
+        return _DENIED
+    d = _day(date)
+    row = db.add_step_entry(d, "manual", int(_in_range("steps", steps, 1, 100000)), {"via": "claude"})
+    return {"ok": True, "kind": "steps", "id": row["id"], "date": d, "day_total": db.get_steps_day_total(d)}
+
+
+@mcp.tool()
+def log_body_weight(weight_kg: float, date: str = "today", token: str = "") -> dict:
+    """Log body weight in kg."""
+    if not _check_token(token):
+        return _DENIED
+    d, kg = _day(date), _in_range("weight_kg", weight_kg, 30, 300)
+    db.log_body_stat(d, kg, "via Claude")
+    return {"ok": True, "kind": "body_weight", "id": _newest_id("gym_body_stats", d), "date": d, "weight_kg": kg}
+
+
+@mcp.tool()
+def list_exercises() -> list:
+    """Names of the gym exercises ASFA knows, for log_workout."""
+    return [r["name"] for r in db.get_all_exercises()]
+
+
+@mcp.tool()
+def log_workout(sets: list[dict], duration_minutes: int = 0, date: str = "today",
+                notes: str = "", token: str = "") -> dict:
+    """Log a finished gym workout. sets is a list, in order, of
+    {"exercise": name, "weight_kg": number, "reps": number, "rpe": 6-10 (optional)}.
+    One item per set, so 3x8 is three items. Nothing is saved if any exercise is
+    unclear: the reply then lists the names to choose from."""
+    if not _check_token(token):
+        return _DENIED
+    d = _day(date)
+    if not sets:
+        return {"ok": False, "error": "no sets given"}
+    plan, unclear = [], {}
+    for s in sets:
+        ex, options = _find_exercise(s.get("exercise", ""))
+        if not ex:
+            unclear[s.get("exercise", "")] = options
+            continue
+        plan.append((ex, _in_range("weight_kg", s.get("weight_kg") or 0, 0, 600),
+                     int(_in_range("reps", s.get("reps", 0), 1, 500)), s.get("rpe")))
+    if unclear:
+        return {"ok": False, "error": "unclear exercise, nothing saved", "choose_from": unclear}
+    mins = int(_in_range("duration_minutes", duration_minutes, 0, 600))
+    end = datetime.now() if d == _day() else datetime.strptime(d + " 12:00", "%Y-%m-%d %H:%M")
+    sid = db.create_session(None, d, (end - timedelta(minutes=mins)).isoformat(), notes or "via Claude")
+    counts, prs, xp, volume = {}, [], 0, 0.0
+    for ex, kg, reps, rpe in plan:
+        counts[ex["id"]] = counts.get(ex["id"], 0) + 1
+        r = db.log_set(sid, ex["id"], counts[ex["id"]], "working", kg, reps, rpe=rpe)
+        xp += r.get("xp_earned") or 0
+        volume += kg * reps
+        if r.get("is_pr"):
+            prs.append(f'{ex["name"]} {kg:g}kg x{reps}')
+    db.end_session(sid, end.isoformat(), mins, round(volume, 1), len(plan), xp)
+    return {"ok": True, "kind": "workout", "id": sid, "date": d, "sets": len(plan),
+            "volume_kg": round(volume, 1), "prs": prs, "xp_earned": xp}
+
+
+@mcp.tool()
+def log_cardio(type: str, duration_minutes: float = 0, distance_miles: float = 0,
+               effort: int = 0, date: str = "today", notes: str = "", token: str = "") -> dict:
+    """Log cardio. type is cycling, treadmill or other (say what it was in notes).
+    Distance is in miles; effort 1-10 is optional. Distance also adds equivalent steps to the day."""
+    if not _check_token(token):
+        return _DENIED
+    if not duration_minutes and not distance_miles:
+        return {"ok": False, "error": "give a duration or a distance"}
+    if type.strip().lower() not in db.CARDIO_TYPES:
+        return {"ok": False, "error": f"type must be one of {', '.join(db.CARDIO_TYPES)}"}
+    d = _day(date)
+    cid = db.log_cardio_session(d, type, distance_miles or None, duration_minutes or None,
+                                effort or None, notes or "via Claude")
+    saved = _rows("SELECT type, steps_equivalent FROM cardio_sessions WHERE id = %s", (cid,))[0]
+    return {"ok": True, "kind": "cardio", "id": cid, "date": d, "saved_as": saved["type"],
+            "steps_added": saved["steps_equivalent"]}
+
+
+@mcp.tool()
+def log_spending(amount: float, category: str, merchant: str = "", notes: str = "",
+                 date: str = "today", token: str = "") -> dict:
+    """Record money already spent, in pounds. This only makes a note of it."""
+    if not _check_token(token):
+        return _DENIED
+    d = _day(date)
+    row, err = db.log_transaction(d, _in_range("amount", amount, 0.01, 100000), category, merchant, notes)
+    if err:
+        return {"ok": False, "error": err}
+    return {"ok": True, "kind": "spending", "id": row["id"], "date": d}
+
+
+@mcp.tool()
+def delete_entry(kind: str, id: int, token: str = "") -> dict:
+    """Undo one logged entry. kind: meal, sleep, steps, body_weight, workout,
+    cardio or spending. For water, log a negative amount. PRs and XP from a
+    deleted workout are not rolled back."""
+    if not _check_token(token):
+        return _DENIED
+    direct = {"meal": db.delete_meal, "workout": db.delete_session, "cardio": db.delete_cardio_session}
+    tables = {"sleep": "sleep", "steps": "steps", "body_weight": "gym_body_stats", "spending": "spending"}
+    if kind in direct:
+        ok = bool(direct[kind](int(id)))
+    elif kind in tables:
+        t = tables[kind]
+        found = _rows(f"SELECT date FROM {t} WHERE id = %s", (int(id),))
+        ok = bool(found)
+        if ok:
+            ph = "%s" if db.USE_POSTGRES else "?"
+            with db.get_db() as conn:
+                cur = conn.cursor()
+                cur.execute(f"DELETE FROM {t} WHERE id = {ph}", (int(id),))
+                # Sleep is mirrored in the older habits table.
+                if kind == "sleep":
+                    cur.execute(f"UPDATE habits SET sleep_hours = 0 WHERE date = {ph}", (found[0]["date"],))
+    else:
+        return {"ok": False, "error": f"kind must be one of {', '.join([*direct, *tables])}"}
+    return {"ok": ok} if ok else {"ok": False, "error": f"no {kind} with id {id}"}
 
 
 if __name__ == "__main__":
