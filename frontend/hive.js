@@ -124,7 +124,7 @@ function strike(big) { const a = near(new THREE.Vector3(), 1.15, 2.2), b = near(
 // Now and then a thought leaves the core for one of your areas, and that area answers.
 function reach(h, back) { const H = hubs[h]; if (!H || !live.fire) return; const a = near(H.p, 0, H.p.length() - .55), ends = back ? [H.p, a.p] : [a.p, H.p], bow = ball().multiplyScalar(.5), mid = ends[0].clone().lerp(ends[1], .5).add(bow), c = new THREE.QuadraticBezierCurve3(ends[0], mid, ends[1]); bolt(c.getPoints(SEG), .3 + Math.random() * .16, .34, .9); impulse(a, back ? 20 : 8);
   const t = U.uT.value; live.dots.forEach((o, i) => { if (o.a === h) live.fire.array[i] = t + (back ? 0 : .07) + o.p.distanceTo(H.p) * .22 + Math.random() * .05; }); live.fire.needsUpdate = true; buzz = Math.min(1, buzz + .3); }
-let buzz = 0, wait = 1.2, storm = 9, left = 0;
+let buzz = 0, wait = .2, storm = 9, left = 0;
 function electric(dt) { if (still || U.uIn.value < .95) return; wait -= dt; storm -= dt;
   if (storm < 0) { left = 7 + Math.random() * 8 | 0; storm = 8 + Math.random() * 13; }
   if (wait < 0) { const r = Math.random(); if (left > 0) { left--; strike(r < .45); if (r > .72) reach(Math.random() * hubs.length | 0); wait = .03 + Math.random() * .13; } else { if (r < .55) impulse(web.pts[Math.random() * web.pts.length | 0], 8 + Math.random() * 9); else if (r < .85) strike(false); else if (r < .93) strike(true); else reach(Math.random() * hubs.length | 0, Math.random() < .5); wait = .1 - Math.log(1 - Math.random()) * .42; } }
