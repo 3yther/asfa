@@ -305,7 +305,7 @@ def forge():
     gap = (_today() - last).days
     items = [x[2] for x in out[:10]]
     if gap >= 14:
-        items.insert(0, _f(f"{gap} days since your last logged workout", "If you've had a break, start at about 85% of these", "act", "/gym"))
+        items.insert(0, _f(f"{gap} days since your last logged workout", "If you've had a break, start about 15% lighter than these targets", "act", "/gym"))
     return "Targets ready for your next session", items
 
 

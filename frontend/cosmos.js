@@ -3,9 +3,9 @@
 import { createHole } from './hole.js';
 const $ = s => document.querySelector(s), c = $('#hole'), links = [...document.querySelectorAll('#menu a')], calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 let H = null; try { H = createHole(c, { quality: 1 }); } catch (e) { console.warn('black hole unavailable:', e.message); } if (!H) document.body.classList.add('flat');
-const narrow = () => innerWidth < 820, home = () => ({ mid: narrow() ? [0, .2] : [Math.min(.3, .16 * innerWidth / innerHeight), .02], dist: narrow() ? 34 : 20, tilt: .115, roll: -.16, glow: 1 });
+const narrow = () => innerWidth < 820 || innerWidth < innerHeight, home = () => ({ mid: narrow() ? [0, .2] : [Math.min(.3, .16 * innerWidth / innerHeight), .02], dist: narrow() ? 40 : 20, tilt: .115, roll: -.16, glow: 1 });
 const now = { ...home() }, to = { ...home() }; let px = 0, py = 0, turn = 0, sx = 0, sy = 0, fall = null, last = 0, t0 = performance.now();
-function aim(i) { Object.assign(to, home()); if (i < 0) return; const k = i / (links.length - 1); to.tilt = .07 + .36 * k; to.roll = -.2 + .26 * k; to.dist = narrow() ? 32 : 17.5; to.glow = 1.16; }
+function aim(i) { Object.assign(to, home()); if (i < 0) return; const k = i / (links.length - 1); to.tilt = .07 + .36 * k; to.roll = -.2 + .26 * k; to.dist = narrow() ? 36 : 17.5; to.glow = 1.16; }
 links.forEach((a, i) => { for (const e of ['pointerenter', 'focus']) a.addEventListener(e, () => aim(i)); for (const e of ['pointerleave', 'blur']) a.addEventListener(e, () => aim(-1)); a.addEventListener('click', e => { if (e.metaKey || e.ctrlKey || a.target || !H || calm) return; e.preventDefault(); if (fall) return; fall = { t: performance.now(), to: a.href, d: now.dist, m: [...now.mid], tilt: now.tilt }; document.body.classList.add('falling'); }); });
 addEventListener('pointermove', e => { px = e.clientX / innerWidth - .5; py = e.clientY / innerHeight - .5; });
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); }); addEventListener('resize', () => aim(-1));
