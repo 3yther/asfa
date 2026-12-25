@@ -238,6 +238,12 @@ def _run_backup_inner() -> dict:
         return {"ok": True, "method": "skipped",
                 "reason": "local SQLite — no backup needed"}
 
+    # Self-hosted (e.g. on a Mac): the OS scheduler runs pg_dump, because an
+    # in-process 03:00 job is simply missed while the machine is asleep.
+    if os.environ.get("BACKUP_MODE", "").strip().lower() == "external":
+        return {"ok": True, "method": "skipped",
+                "reason": "BACKUP_MODE=external — backups run outside the app"}
+
     repo = os.environ.get("BACKUP_REPO")
     token = os.environ.get("BACKUP_GITHUB_TOKEN")
     if not repo or not token:
