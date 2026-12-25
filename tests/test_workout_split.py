@@ -301,6 +301,11 @@ def test_20_gym_bodyweight_reads_latest_rephno_scan():
     with client.session_transaction() as sess:
         sess["authed"] = True
 
+    # other tests may have typed a weight in; start this one clean
+    db.get_body_stats()
+    with db.get_db() as conn:
+        conn.cursor().execute("DELETE FROM gym_body_stats")
+
     # no scans yet
     empty = client.get("/api/gym/bodyweight").get_json()
     assert empty["has_data"] is False and empty["weight_kg"] is None, empty
@@ -314,6 +319,13 @@ def test_20_gym_bodyweight_reads_latest_rephno_scan():
     assert body["weight_lbs"] == 174.6, body
     assert body["date_scanned"] == "2026-09-03", body
     assert body["source"] == "rephno", "a synced scan is flagged rephno"
+
+    # a weight typed in after the last scan is the newest, so it wins
+    ph = "%s" if db.USE_POSTGRES else "?"
+    with db.get_db() as conn:
+        conn.cursor().execute(f"INSERT INTO gym_body_stats (date, weight_kg) VALUES ({ph}, {ph})", ("2026-09-05", 78.4))
+    body = client.get("/api/gym/bodyweight").get_json()
+    assert (body["weight_kg"], body["date_scanned"], body["source"]) == (78.4, "2026-09-05", "manual"), body
 
 
 def main():

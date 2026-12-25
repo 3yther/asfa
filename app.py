@@ -2853,6 +2853,10 @@ def api_gym_bodyweight():
     weight in kg + derived lbs, the weigh-in date, and whether it came from the
     scale (source_id present) or a manual entry."""
     latest = db.latest_body_composition()
+    # A weight typed in or told to Claude counts too: whichever is newest wins.
+    typed = next((r for r in db.get_body_stats() if r.get("weight_kg") is not None), None)
+    if typed and (not latest or latest.get("weight_kg") is None or str(typed["date"])[:10] > str(latest.get("date_scanned") or "")[:10]):
+        latest = {**typed, "date_scanned": str(typed["date"])[:10]}
     if not latest or latest.get("weight_kg") is None:
         return jsonify({"has_data": False, "weight_kg": None, "weight_lbs": None,
                         "date_scanned": None, "source": None})
