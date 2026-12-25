@@ -35,7 +35,7 @@ class PictureError(Exception):
 
 def _query(f):
     name, brand = f["name"], f.get("brand") or ""
-    return " ".join(([] if brand.lower() in name.lower() else [brand]) + [name, "perfume bottle white background"])
+    return " ".join(([] if brand.lower() in name.lower() else [brand]) + [name, "100ml spray bottle png -refill"])
 
 
 def results(f, refresh=False):
@@ -64,7 +64,7 @@ def results(f, refresh=False):
     def score(p):
         t = p[1]["title"].lower()
         hit = sum(w in t for w in words) / max(1, len(words))
-        bad = sum(w in t for w in ("gift set", "sample", "decant", "deodorant", "review", "shower", "travel spray", "tester", "dupe", "inspired"))
+        bad = sum(w in t for w in ("gift set", "sample", "decant", "deodorant", "review", "shower", "travel spray", "tester", "dupe", "inspired", "refill", "recharge"))
         return -(hit * 4 - bad * 2 + (1 if min(p[1]["w"], p[1]["h"]) >= 500 else 0) - p[0] * .06)
     items = [x for _, x in sorted(enumerate(items), key=score)][:18]
     db.kv_set(key, json.dumps({"at": time.time(), "q": _query(f), "items": items}))
