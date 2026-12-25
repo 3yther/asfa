@@ -95,5 +95,5 @@ body:not(.hive,.control){background:none!important}
 
 .iv-screen :is(.iv-chip){border:0!important;background:none!important;color:var(--ice)!important;padding:4px 0!important;margin-right:20px;font:400 16px/1.4 Inter,system-ui,sans-serif!important}.iv-screen .iv-wrap>*{padding-left:0!important;padding-right:0!important}
 .frag-detail{padding-top:72px!important}.frag-detail-close{top:54px!important}
-.routine-card .rc-next,.routine-card .next-badge{position:static!important;display:block;color:var(--gold2)!important;background:none!important;border:0!important;padding:0!important}
+.routine-card .rc-badge{position:static!important;display:block;color:var(--gold2)!important;background:none!important;border:0!important;padding:0!important}
 .screen-title,.crew h2{text-wrap:balance}
