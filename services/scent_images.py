@@ -8,7 +8,11 @@ import ipaddress
 import json
 import logging
 import os
+import shutil
 import socket
+import subprocess
+import sys
+import tempfile
 import time
 from io import BytesIO
 from urllib.parse import urljoin, urlparse
@@ -95,6 +99,46 @@ def _download(url):
     raise PictureError("That picture keeps moving. Try another one.")
 
 
+def _lifter():
+    """The macOS cut-out tool, built once from scripts/lift.swift. None anywhere else."""
+    if sys.platform != "darwin":
+        return None
+    src = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "lift.swift")
+    out = os.path.expanduser("~/Library/Caches/ASFA/lift")
+    if not os.path.exists(out) or os.path.getmtime(out) < os.path.getmtime(src):
+        if not shutil.which("swiftc", path="/usr/bin:/bin"):
+            return None
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        if subprocess.run(["/usr/bin/swiftc", "-O", src, "-o", out], capture_output=True, timeout=120).returncode:
+            return None
+    return out
+
+
+def lift(img):
+    """Returns (cut-out, subject's share of the height), or None if macOS can't help."""
+    try:
+        tool = _lifter()
+        if not tool:
+            return None
+        img = ImageOps.exif_transpose(img).convert("RGBA")
+        img.thumbnail((1200, 1200), Image.LANCZOS)
+        flat = Image.new("RGBA", img.size, "white")
+        flat.alpha_composite(img)
+        with tempfile.TemporaryDirectory() as d:
+            a, b = os.path.join(d, "a.png"), os.path.join(d, "b.png")
+            flat.convert("RGB").save(a)
+            r = subprocess.run([tool, a, b], capture_output=True, text=True, timeout=60)
+            if r.returncode:
+                return None
+            out = Image.open(b).convert("RGBA")
+            out.load()
+        box = out.getchannel("A").point(lambda v: 255 if v > 30 else 0).getbbox()
+        return (out.crop(box), float(r.stdout.split()[0])) if box else None
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError) as e:
+        logger.warning("cut-out tool failed: %s", type(e).__name__)
+        return None
+
+
 def cut_out(img):
     """Remove a plain light background. Returns (picture, True) or (picture, False) if the background isn't plain."""
     img = ImageOps.exif_transpose(img)
@@ -134,12 +178,13 @@ def use(f, i, folder, need_plain=False):
         if img.format not in ("JPEG", "PNG", "WEBP", "AVIF") or img.width * img.height > 40_000_000:
             raise PictureError("I can't use that kind of picture. Try another one.")
         img.load()
-        img, plain = cut_out(img)
+        got = lift(img)
+        img, plain = (got[0], got[1] > .55) if got else cut_out(img)
     except requests.RequestException:
         raise PictureError("That website didn't answer. Try another one.") from None
     except (OSError, ValueError, Image.DecompressionBombError):
         raise PictureError("That picture is damaged. Try another one.") from None
-    if need_plain and (not plain or min(img.size) < 120 or img.width > img.height * 1.25):
+    if need_plain and (not plain or min(img.size) < 120 or img.width * 1.22 > img.height):
         raise PictureError("Not a clean picture of one bottle.")
     for ext in ("jpg", "png", "webp"):
         try:
