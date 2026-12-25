@@ -35,7 +35,9 @@ vec3 sky(vec3 d){ vec3 n=normalize(vec3(.32,.86,-.36)); float b=dot(d,n); vec3 t
 
 void main(){ vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y-uMid; vec3 d=normalize(uCam*vec3(p*uFov,1.)),x=uEye,col=vec3(0.); float left=1.; vec3 L=cross(x,d); float h2=dot(L,L); bool gone=false;
   // skip the empty stretch before the ray gets anywhere near
-  float b=dot(x,d),c0=dot(x,x)-15.*15.,q0=b*b-c0; if(q0<0.){ vec3 nr=x-d*b; float m=length(nr); d=normalize(d-nr/m*(2./m)); o=vec4(sky(d),1.); return; } if(c0>0.)x+=d*(-b-sqrt(q0));
+  float b=dot(x,d),c0=dot(x,x)-15.*15.,q0=b*b-c0; vec3 nr=x-d*b; float m=length(nr); if(q0<0.){ d=normalize(d-nr/m*(2./m)); o=vec4(sky(d),1.); return; }
+  // the bending that happens outside the traced region, so its edge doesn't show in the sky
+  float ue=sqrt(max(0.,1.-m*m/225.)); vec3 rest=-nr/m*(2./m)*(1.-1.5*ue+.5*ue*ue*ue); if(c0>0.)x+=d*(-b-sqrt(q0));
   for(int i=0;i<uSteps;i++){ float r2=dot(x,x),r=sqrt(r2); if(r<1.01){ gone=true; break; } if(r>15.5&&dot(x,d)>0.)break;
     float ds=clamp(.13*(r-.82),.03,1.05); ds*=mix(1.,.42,smoothstep(1.6,.1,abs(x.y))*step(r,OUT+1.));
     // bend: a = -3/2 h^2 x / r^5, taken at the middle of the step
@@ -44,9 +46,9 @@ void main(){ vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y-uMid; vec3 d=normalize(uCam
     // thin glowing haze above and below the disk
     float rr=length(xm.xz),hz=exp(-xm.y*xm.y/(.02*rr*rr))*smoothstep(IN,IN+1.4,rr)*exp(-(rr-IN)*.42); col+=left*hz*ds*vec3(1.,.52,.22)*.055;
     x=xn; d=dm; }
-  if(!gone)col+=left*sky(normalize(d));
+  if(!gone)col+=left*sky(normalize(d+rest));
   // light that nearly closed the circle: the photon ring
-  col+=left*vec3(1.,.86,.66)*.6*exp(-pow((sqrt(h2)-2.64)*17.,2.));
+  col+=left*vec3(1.,.86,.66)*.48*exp(-pow((sqrt(h2)-2.63)*24.,2.));
   o=vec4(max(col,0.)*uGlow,1.); }`;
 
 const DOWN = `#version 300 es

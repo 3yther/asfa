@@ -1,7 +1,7 @@
 // Mission Control: the crew in orbit around the black hole. An agent passing behind it is seen where its bent light would put it.
 import { createHole } from './hole.js'; import { esc, ago, every, load, run, act, items, word } from './crew-ui.js';
 const $ = s => document.querySelector(s), c = $('#hole'), sky = $('#sky'), x = sky.getContext('2d'), names = $('#names'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-let H = null; try { H = createHole(c, { quality: .66 }); } catch (e) { console.warn(e.message); } if (!H) document.body.classList.add('flat');
+let H = null; try { H = createHole(c, { quality: .9 }); } catch (e) { console.warn(e.message); } if (!H) document.body.classList.add('flat');
 const HUE = { act: '255,196,107', note: '143,220,240', ok: '126,224,178', fail: '255,107,94', wait: '150,165,175' }, RING = [12.6, 15.6, 18.6];
 let crew = [], sel = null, hover = null, busy = new Set(), t = 40, last = 0, comets = []; const st = {};
 function place() { const ids = crew.filter(a => a.id !== 'nexus'); ids.forEach((a, i) => { const ring = i % 3, n = ids.filter((_, k) => k % 3 === ring).length, k = (i - ring) / 3; st[a.id] ??= { r: RING[ring], a: k / n * 6.283 + ring * .55, x: 0, y: 0, lit: 0, tail: [] }; }); st.nexus ??= { r: 9.6, a: 3.4, x: 0, y: 0, lit: 0, tail: [] };

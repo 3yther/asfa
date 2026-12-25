@@ -2,7 +2,7 @@
 // choosing something drops you in.
 import { createHole } from './hole.js';
 const $ = s => document.querySelector(s), c = $('#hole'), links = [...document.querySelectorAll('#menu a')], calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-let H = null; try { H = createHole(c); } catch (e) { console.warn('black hole unavailable:', e.message); } if (!H) document.body.classList.add('flat');
+let H = null; try { H = createHole(c, { quality: 1 }); } catch (e) { console.warn('black hole unavailable:', e.message); } if (!H) document.body.classList.add('flat');
 const narrow = () => innerWidth < 820, home = () => ({ mid: narrow() ? [0, .2] : [Math.min(.3, .16 * innerWidth / innerHeight), .02], dist: narrow() ? 34 : 20, tilt: .115, roll: -.16, glow: 1 });
 const now = { ...home() }, to = { ...home() }; let px = 0, py = 0, turn = 0, sx = 0, sy = 0, fall = null, last = 0, t0 = performance.now();
 function aim(i) { Object.assign(to, home()); if (i < 0) return; const k = i / (links.length - 1); to.tilt = .07 + .36 * k; to.roll = -.2 + .26 * k; to.dist = narrow() ? 32 : 17.5; to.glow = 1.16; }

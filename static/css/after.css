@@ -87,7 +87,7 @@ body:not(.hive,.control){background:none!important}
 
 /* Scout */
 .sr-body{background:none!important}.sr-top{position:relative!important;top:0!important;background:none!important;border:0!important;margin-top:44px}.sr-body{padding-top:0!important}
-.sr-body :is(.sr-top-in,main,.sr-screen){max-width:min(1240px,94vw)!important;margin-left:0!important;padding-left:0!important}body.sr-body .sr-top .sr-top-in,body.sr-body>main{margin-left:3.2vw!important}.sr-alt{border:0!important;color:var(--soft)!important;font-size:16px!important}
+.sr-body :is(.sr-top-in,main,.sr-screen){max-width:min(1240px,94vw)!important;margin-left:0!important;padding-left:0!important}body.sr-body.sr-body .sr-top-in,body.sr-body.sr-body>main{margin-left:3.2vw!important}.sr-alt{border:0!important;color:var(--soft)!important;font-size:16px!important}
 .sr-body .sr-h1{margin-top:24px!important}
 
 /* Interview */
