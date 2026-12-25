@@ -70,7 +70,7 @@ def test_guest_can_open_the_demo_screens(guest, path):
 
 
 @pytest.mark.parametrize("path", ["/mission-control", "/agents", "/system",
-                                  "/approvals", "/fragrances", "/interview/"])
+                                  "/fragrances", "/interview/"])
 def test_guest_is_bounced_off_non_demo_screens(guest, path):
     r = guest.get(path)
     assert r.status_code == 302

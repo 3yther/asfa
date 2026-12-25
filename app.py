@@ -925,6 +925,13 @@ def api_hive_undo():
         return jsonify({"ok": False}), 400
 
 
+@app.route("/api/morning")
+def api_morning():
+    """A few lines for the desktop's morning summary."""
+    from services import morning
+    return jsonify(morning.summary())
+
+
 @app.route("/api/crew")
 def api_crew():
     from services import crew
@@ -1029,11 +1036,6 @@ def cv_download():
 @app.route("/agents")
 def agents():
     return render_template("agents.html", active="agents")
-
-
-@app.route("/approvals")
-def approvals():
-    return render_template("approvals.html", active="approvals")
 
 
 @app.route("/system")

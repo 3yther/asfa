@@ -1,11 +1,11 @@
 {# ── ASFA top navigation bar — shared across all five screens ──────────────
    Usage: {% include "nav.html" %} with an `active` variable set to one of:
-   command | agents | approvals | system | mission. Self-contained: ships its
+   command | agents | system | mission. Self-contained: ships its
    own UTC clock + mission-day counter so it works on pages without main.js.
    Also pulls in the CSRF meta tag + fetch wrapper for every screen. #}
 {% include "_csrf.html" %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/after.css') }}">
-{% set ink = {"gym": "鍛", "nutrition": "食", "scout": "探", "scout_roles": "探", "fragrances": "香", "interview": "問", "system": "守", "approvals": "許", "agents": "衆"}.get(active) %}
+{% set ink = {"gym": "鍛", "nutrition": "食", "scout": "探", "scout_roles": "探", "fragrances": "香", "interview": "問", "system": "守", "agents": "衆"}.get(active) %}
 {% if ink %}<span class="ink" aria-hidden="true">{{ ink }}</span>{% endif %}
 <nav class="asfa-nav" aria-label="Primary">
   <div class="nav-left">
@@ -28,7 +28,6 @@
     <a class="nav-tab {{ 'active' if active == 'fragrances' }}" href="/fragrances">Scents</a>
     <a class="nav-tab {{ 'active' if active == 'agents' }}"     href="/agents">Agents</a>
     <a class="nav-tab {{ 'active' if active == 'mission' }}"    href="/mission-control">Mission&nbsp;Control</a>
-    <a class="nav-tab {{ 'active' if active == 'approvals' }}"  href="/approvals">Approvals</a>
     <a class="nav-tab {{ 'active' if active == 'system' }}"     href="/system">System</a>
     {% endif %}
     <a class="nav-tab {{ 'active' if active == 'portfolio' }}"  href="/portfolio">Portfolio</a>

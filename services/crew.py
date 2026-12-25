@@ -285,8 +285,7 @@ def quant():
     return f"{_n(up, 'lift')} climbing, {flat} stalled", items[:6] + [x for x in items[6:] if x["level"] == "note"][-4:]
 
 
-def forge():
-    """Builds the targets for your next session from what you managed last time."""
+def _targets():
     out = []
     for name, days in _lifts().items():
         d, s = sorted(days.items())[-1]
@@ -298,9 +297,19 @@ def forge():
         else:
             goal, why = f"{top:g} kg x {min(min(reps) + 1, 12)}", f"last time {min(reps)} at {top:g} kg"
         out.append((len(days), d, _f(f"{name}: {goal}", f"{why}, {_nice(d)}", "note", "/gym")))
+    out.sort(key=lambda x: (-x[0], x[1]))
+    return out
+
+
+def targets():
+    return [x[2] for x in _targets()]
+
+
+def forge():
+    """Builds the targets for your next session from what you managed last time."""
+    out = _targets()
     if not out:
         return "No lifts to plan from yet", [_f("Log a workout and I'll set your next targets", level="note", page="/gym")]
-    out.sort(key=lambda x: (-x[0], x[1]))
     last = max(_day(x[1]) for x in out)
     gap = (_today() - last).days
     items = [x[2] for x in out[:10]]
