@@ -286,9 +286,48 @@ def _register_session():
         logger.error("session registration failed: %s", e)
 
 
+# ── No-login mode for an install that lives on the owner's own machine ─────────
+# ASFA_LOCAL_NO_LOGIN=1 signs the owner in automatically, but only for a request
+# that really started on this computer. "It came from 127.0.0.1" is not enough:
+#   * a proxy on this machine (Tailscale Serve, a tunnel) also connects from
+#     127.0.0.1 on behalf of someone else — those add forwarding headers;
+#   * a hostile website can point its own domain at 127.0.0.1 (DNS rebinding) —
+#     the Host header still carries that domain;
+#   * a hostile website can fire requests at 127.0.0.1 from the owner's browser —
+#     the browser labels those cross-site.
+# Anything that fails a check falls back to the normal passphrase login.
+_LOCAL_HOSTS = {"127.0.0.1", "localhost"}
+_FORWARD_HEADERS = ("X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto",
+                    "Forwarded", "X-Real-Ip", "Tailscale-User-Login")
+
+
+def _is_local_owner() -> bool:
+    if os.environ.get("ASFA_LOCAL_NO_LOGIN") != "1" or _IS_PROD:
+        return False
+    # ProxyFix may have rewritten REMOTE_ADDR; use the address it saved.
+    orig = request.environ.get("werkzeug.proxy_fix.orig") or {}
+    peer = orig.get("REMOTE_ADDR") or request.environ.get("REMOTE_ADDR")
+    if peer not in ("127.0.0.1", "::1"):
+        return False
+    if any(h in request.headers for h in _FORWARD_HEADERS):
+        return False
+    if (request.headers.get("Host") or "").rsplit(":", 1)[0].lower() not in _LOCAL_HOSTS:
+        return False
+    if request.headers.get("Sec-Fetch-Site", "none") in ("none", "same-origin"):
+        return True
+    # From another site, only following a link to a page is fine.
+    return (request.method == "GET"
+            and request.headers.get("Sec-Fetch-Mode") == "navigate"
+            and request.headers.get("Sec-Fetch-Dest") == "document"
+            and not request.path.startswith("/api/"))
+
+
 @app.before_request
 def _require_login():
     if request.endpoint in _PUBLIC_ENDPOINTS:
+        return None
+    if not session.get("authed") and not session.get("is_guest") and _is_local_owner():
+        _start_session()
         return None
     # Guests are let through here and then constrained by _guest_gate below,
     # which runs immediately after this hook (registration order).
@@ -646,6 +685,9 @@ def _post_login_redirect(next_url):
 @limiter.limit("5 per minute")
 def login():
     next_url = _login_next_url()
+    if request.method == "GET" and _is_local_owner():
+        _start_session()
+        return _post_login_redirect(next_url)
     if request.method == "POST":
         ip = get_remote_address()
         try:
