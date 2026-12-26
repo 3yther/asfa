@@ -6,6 +6,7 @@ import {ground,blades,plumes,lilies,leaves,mist,wisps,weather,fireflies,birds,bu
 import {makeBanners,X0,STEP} from './banners.js'; import {stroke} from './brush.js';
 import {createAsfa} from './asfa.js';
 import {createMorning} from './morning.js';
+import {createExpand} from './expand.js';
 
 const $=s=>document.querySelector(s), clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), ease=t=>1-Math.pow(1-t,4);
 const send=m=>{try{window.webkit.messageHandlers.ronin.postMessage(m);}catch{window.__sent=(window.__sent||[]).concat(m);}};
@@ -21,10 +22,10 @@ U.uNoise.value=noiseTex();
 const hill=new THREE.Group(),tor=torii(),ron=ronin(),oak=tree(),fly=fireflies(),flock=birds(),petals=burst();hill.add(tor,ron,oak);
 const duel=createCut(scene,cam,{p:new THREE.Vector3(1.12,terrain(1.12,3.35)+1.5,3.35),q:new THREE.Quaternion().setFromEuler(new THREE.Euler(.06,-.5,.2,'ZYX'))},{ron,tor}),kat=duel.me;
 const vault=createVault(scene,cam,send);
-const skyM=sky();scene.add(skyM,ground(),blades(52000,30,5.1,-16,1.25,.42,.98,.0085,4,11),blades(30000,120,-13,-56,1.35,.7,1.5,.035,2,23),plumes(900,36,3.4,-22,1.15,31),lilies(300,32,47),mist(),leaves(150),wisps(),weather(),fly,flock,petals,hill);
+let lil;const skyM=sky();scene.add(skyM,ground(),blades(52000,30,5.1,-16,1.25,.42,.98,.0085,4,11),blades(30000,120,-13,-56,1.35,.7,1.5,.035,2,23),plumes(900,36,3.4,-22,1.15,31),lil=lilies(300,32,47),mist(),leaves(150),wisps(),weather(),fly,flock,petals,hill);
 // ── the lens ── one scene pass, then a few small ones: glow, shafts of light, and a soft near foreground
 const rt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:4});
-const small=()=>new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,depthBuffer:false}),q1=small(),q2=small(),e1=small(),e2=small(),shT=small();
+const xr=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,depthBuffer:false}),small=()=>new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,depthBuffer:false}),q1=small(),q2=small(),e1=small(),e2=small(),shT=small();
 const VS='varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }',quad=(fs,u)=>new FullScreenQuad(new THREE.ShaderMaterial({uniforms:u,vertexShader:VS,fragmentShader:fs,depthTest:false,depthWrite:false}));
 const pDown=quad(`uniform sampler2D t; uniform vec2 px,uL; uniform float uAs; varying vec2 v; void main(){ vec3 c=vec3(0.); float sky=0.; for(int i=0;i<4;i++){ vec2 o=vec2(i<2?-1.:1.,mod(float(i),2.)<.5?-1.:1.)*px; vec4 s=texture2D(t,v+o); float l=dot(s.rgb,vec3(.3,.6,.1)); c+=s.rgb*smoothstep(.62,1.5,l); sky+=step(.995,s.a)*min(l,2.5); }
   vec2 d=(v-uL)*vec2(uAs,1.); gl_FragColor=vec4(c*.25,sky*.25*exp(-dot(d,d)*11.)); }`,{t:{value:null},px:{value:new THREE.Vector2()},uL:{value:new THREE.Vector2()},uAs:{value:1.6}});
@@ -90,9 +91,10 @@ const GRADE=`uniform sampler2D tDiffuse,tB1,tB2,tSh; uniform vec3 uSh; uniform v
 const grade=quad(GRADE,{tDiffuse:{value:null},tB1:{value:null},tB2:{value:null},tSh:{value:null},uSh:{value:new THREE.Vector3()},uDof:{value:new THREE.Vector2()},uT:{value:0},uFade:{value:1},uExp:{value:1.55},uWet:{value:0},uHz:{value:0},uTint:{value:new THREE.Vector3(1,1,1)},uAs:{value:1.6},uRon:{value:new THREE.Vector2(-9,-9)},uImp:{value:0},uCutL:{value:new THREE.Vector4()},uCutS:{value:new THREE.Vector4()},uCutC:{value:new THREE.Vector4()},tVid:{value:null},tK:{value:null},tPl:{value:null},uVid:{value:0},uVa:{value:1.54},uRes:{value:new THREE.Vector2(1,1)}});
 
 let ratio=1.3,W=0,H=0;
-function fit(){W=innerWidth;H=innerHeight;if(!W||!H)return;const d=Math.min(devicePixelRatio||1,ratio);renderer.setPixelRatio(d);renderer.setSize(W,H,false);const pw=Math.round(W*d),ph=Math.round(H*d);rt.setSize(pw,ph);for(const t of [q1,q2,shT])t.setSize(pw>>2,ph>>2);for(const t of [e1,e2])t.setSize(pw>>3,ph>>3);cam.aspect=W/H;cam.fov=FOV=W/H<1.5?49:45;cam.updateProjectionMatrix();}
+function fit(){W=innerWidth;H=innerHeight;if(!W||!H)return;const d=Math.min(devicePixelRatio||1,ratio);renderer.setPixelRatio(d);renderer.setSize(W,H,false);const pw=Math.round(W*d),ph=Math.round(H*d);rt.setSize(pw,ph);xr.setSize(pw,ph);for(const t of [q1,q2,shT])t.setSize(pw>>2,ph>>2);for(const t of [e1,e2])t.setSize(pw>>3,ph>>3);cam.aspect=W/H;cam.fov=FOV=W/H<1.5?49:45;cam.updateProjectionMatrix();}
 addEventListener('resize',()=>{fit();layout();});
 
+const xp=createExpand({scene,cam,renderer,ron,kat,lil,stars:vault.group});
 // ── state ──
 // The game banners are switched off. Set this to true to bring them back.
 const GAMES=false;
@@ -161,7 +163,7 @@ function step(dt){
   const ws=duel.tick(dt);vault.tick(dt,time,duel.active);dt*=ws;duel.world(dt);petals.visible=duel.age>=0;petals.material.uniforms.uAge.value=duel.age;petals.material.uniforms.uFrom.value.copy(duel.from);
   // by day, the first clash puts up the birds
   if(duel.hits===1&&!put&&flyOn<0&&P0.sun>.5&&U.uRain.value<.1){flyDir=1;flock.material.uniforms.uDir.value=1;flock.userData={y:9.5,z:-40,v:10};flyOn=1.1;}put=duel.hits>0;grade.material.uniforms.uImp.value=duel.impact>2?3+P0.day:duel.impact;{const g=grade.material.uniforms;g.uCutL.value.copy(duel.L);g.uCutS.value.copy(duel.S);g.uCutC.value.copy(duel.C);g.uRes.value.set(innerWidth,innerHeight);}
-  time+=dt;U.uTime.value=time;grade.material.uniforms.uT.value=time;
+  xp.tick(dt);if(xp.active)grade.material.uniforms.uImp.value=xp.impact();time+=dt;U.uTime.value=time;grade.material.uniforms.uT.value=time;
   weatherStep(dt);PT.s*=Math.exp(-dt*1.5);const up=U.uPtr.value,pk=1-Math.exp(-dt*14);up.x+=(PT.x-up.x)*pk;up.y+=(PT.z-up.y)*pk;up.z=still?0:PT.s;
   const k=1-Math.exp(-dt*3.2);{const fc=duel.filmOn,kk=fc?Math.max(k,1-Math.exp(-dt*4)):k;sx+=((fc?0:mx)-sx)*kk;sy+=((fc?0:my)-sy)*kk;}
   const tx=view==='games'?at(gi)-1.25:0;camX+=(tx-camX)*(1-Math.exp(-dt*(view==='games'&&camX>X0-4?5.5:2.6)));if(Math.abs(tx-camX)<.0005)camX=tx;
@@ -171,7 +173,7 @@ function step(dt){
   if(duel.active)cam.position.add(duel.camOff);
   cam.rotation.set(THREE.MathUtils.degToRad(5.6+(1-e)*7)-sy*.012+n*.03,-sx*.022,(1-e)*.05,'YXZ');
   {const z=duel.zoom;U.uZoom.value=window.__noclock?1:z;if(z>0){const d=duel.look.clone().sub(cam.position);cam.rotation.x+=(Math.atan2(d.y,Math.hypot(d.x,d.z))-cam.rotation.x)*z;cam.rotation.y+=(Math.atan2(-d.x,-d.z)-cam.rotation.y)*z;}const f=FOV*(1-(window.__zk||.6)*z);if(Math.abs(cam.fov-f)>1e-4){cam.fov=f;cam.updateProjectionMatrix();}}
-  U.uCam.value.copy(cam.position);U.uHillX.value=5+camX*.86;U.uLow.value=n;
+  xp.camera();U.uCam.value.copy(cam.position);U.uHillX.value=5+camX*.86;U.uLow.value=n;
   const hx=U.uHillX.value;tor.position.set(hx-2.6,terrain(hx-2.6,-41)-.15,-41);tor.rotation.y=.34;ron.position.set(hx+2.7,terrain(hx+2.7,-37.5)+.25,-37.5);ron.scale.setScalar(1.35);oak.position.set(hx-11.2,terrain(hx-11.2,-42)-.2,-42);oak.scale.setScalar(1.16);live(dt);
   kat.visible=camX<6&&duel.shown&&!window.__noclock;ron.visible=!window.__noronin;ghost(!filmReady?1:duel.hideRonin?0:duel.ronA);if(banners){banners.visible=camX>2.5;banners.children.forEach((g,i)=>{const h=g.userData.u.uHot;h.value+=((view==='games'&&(i===hotK||(hotK<0&&i===Math.round(gi)))?1:0)-h.value)*(1-Math.exp(-dt*8));});}
 }
@@ -184,10 +186,10 @@ function ghost(a){ if(a===ghostA)return; if(!ghosts.length)ron.traverse(o=>{if(o
   ghostA=a; }
 const LV=new THREE.Vector3();
 let vidTex=null,kRT=null,plTex=null,filmReady=false;const cc0=new THREE.Color();
-function draw(){ const g=grade.material.uniforms; renderer.setRenderTarget(rt);renderer.render(scene,cam);
+function draw(){ const g=grade.material.uniforms; renderer.setRenderTarget(rt);renderer.render(scene,cam);const src=xp.active?xr:rt;if(xp.active)xp.render(rt,xr);
   if(post.on){ LV.copy(U.uMoon.value).multiplyScalar(300).add(cam.position).project(cam);const lx=LV.x*.5+.5,ly=LV.y*.5+.5;
     const run=(p,to)=>{renderer.setRenderTarget(to);p.render(renderer);};
-    pDown.material.uniforms.t.value=rt.texture;pDown.material.uniforms.px.value.set(1/rt.width,1/rt.height);pDown.material.uniforms.uL.value.set(lx,ly);pDown.material.uniforms.uAs.value=cam.aspect;run(pDown,q1);
+    pDown.material.uniforms.t.value=src.texture;pDown.material.uniforms.px.value.set(1/rt.width,1/rt.height);pDown.material.uniforms.uL.value.set(lx,ly);pDown.material.uniforms.uAs.value=cam.aspect;run(pDown,q1);
     const B=pBlur.material.uniforms;B.t.value=q1.texture;B.d.value.set(1/q1.width,0);run(pBlur,q2);B.t.value=q2.texture;B.d.value.set(0,1/q1.height);run(pBlur,q1);
     B.t.value=q1.texture;B.d.value.set(1/e1.width,0);run(pBlur,e1);B.t.value=e1.texture;B.d.value.set(0,1/e1.height);run(pBlur,e2);
     pShaft.material.uniforms.t.value=q1.texture;pShaft.material.uniforms.uL.value.set(lx,ly);run(pShaft,shT);
@@ -204,11 +206,11 @@ function draw(){ const g=grade.material.uniforms; renderer.setRenderTarget(rt);r
     // the clock's digits alone, from the sky, so they stay on top of the film
     skyM.material.uniforms.uKOnly.value=1;renderer.getClearColor(cc0);const ca=renderer.getClearAlpha();renderer.setClearColor(0,1);renderer.setRenderTarget(kRT);renderer.clear();renderer.render(skyM,cam);renderer.setClearColor(cc0,ca);skyM.material.uniforms.uKOnly.value=0;
     g.tVid.value=vidTex;g.tK.value=kRT.texture;const pl=duel.plate;if(pl&&(!plTex||plTex.image!==pl)){plTex?.dispose();plTex=new THREE.CanvasTexture(pl);plTex.colorSpace=THREE.NoColorSpace;}g.tPl.value=plTex; }
-  g.tDiffuse.value=rt.texture;renderer.setRenderTarget(null);grade.render(renderer); }
+  g.tDiffuse.value=src.texture;renderer.setRenderTarget(null);grade.render(renderer);if(xp.active)xp.top(W,H); }
 const black=new THREE.DataTexture(new Uint8Array(4),1,1);black.needsUpdate=true;
 let frames=0,fpsT=0,next=0,cap=1.3;
 const PACE=[];window.__pace=PACE;
-function loop(t){requestAnimationFrame(loop);PACE.push(-t);if(paused||!W||asfa.gate.busy)return;if(t<next-5)return;next=Math.max(next+1000/fps,t);const dt=Math.min(.1,(t-last)/1000);last=t;const c0=performance.now();step(dt);const c1=performance.now();draw();PACE.push(t,c1-c0,performance.now()-c1);if(PACE.length>4000)PACE.length=0;
+function loop(t){requestAnimationFrame(loop);PACE.push(-t);if(paused||!W||asfa.gate.busy||xp.rest)return;const F=xp.active?120:fps;if(t<next-5)return;next=Math.max(next+1000/F,t);const dt=Math.min(.1,(t-last)/1000);last=t;const c0=performance.now();step(dt);const c1=performance.now();draw();PACE.push(t,c1-c0,performance.now()-c1);if(PACE.length>4000)PACE.length=0;
   frames++;if(t-fpsT>2000){window.__fps=frames/(t-fpsT)*1000;frames=0;fpsT=t;}}
 
 // ── interface ──
@@ -218,7 +220,7 @@ function layout(){document.querySelectorAll('.ink').forEach(paint);}
 function btn(text,seed,fn,cls=''){const b=document.createElement('button');b.className='ink '+cls;label(b,text,seed);b.onclick=fn;return b;}
 function slash(x,y){if(still)return;const s=$('#cut');s.style.setProperty('--x',x+'px');s.style.setProperty('--y',y+'px');s.classList.remove('go');void s.offsetWidth;s.classList.add('go');}
 function launch(id,x,y){slash(x??W/2,y??H/2);setTimeout(()=>send({type:'launch',id}),still?0:170);}
-const asfa=createAsfa({send,still,snap:()=>{draw();const c=document.createElement('canvas'),q=renderer.domElement;c.width=q.width;c.height=q.height;c.getContext('2d').drawImage(q,0,0);return c;}});
+const asfa=createAsfa({send,still,expand:xp,warm:()=>xp.prepare(step,draw),snap:()=>{draw();const c=document.createElement('canvas'),q=renderer.domElement;c.width=q.width;c.height=q.height;c.getContext('2d').drawImage(q,0,0);return c;}});
 const asfaBtn=()=>{const b=btn('ASFA',45,()=>asfa.enter(),'red');b.addEventListener('pointerenter',asfa.warm);return b;};setTimeout(asfa.warm,9000);
 const morning=createMorning({open:p=>asfa.enter(p)});
 function build(){
@@ -304,7 +306,7 @@ window.ronin={async receive(m){
   else if(m.type==='pause'){paused=m.on;if(!paused){last=performance.now()-40;fpsT=performance.now();frames=0;}}
   else if(m.type==='power'){fps=m.low?24:30;ratio=m.low?Math.min(1,cap):cap;fit();}
   else if(m.type==='status')status(m);else if(m.type==='away')away=m.on;else if(m.type==='preview'){preview=m.look;flyOn=-1;flyT=4;flock.visible=false;aim();$('#pv').textContent=m.label?`Preview: ${m.label}`:'';}else if(m.type==='music')music(m.track);else if(m.type==='intro')intro();else if(m.type==='move')move(m.x,m.y);else if(m.type==='home'){scroll(false);go('home');}
- },go,snap,scroll,poseScroll,duel,vault,asfa,morning,post,grade,pace(){const r=PACE.filter(v=>v<0).map(v=>-v),d=[];for(let i=1;i<r.length;i++)d.push(r[i]-r[i-1]);const f=[];for(let i=0;i<PACE.length;i++)if(PACE[i]>0&&PACE[i]>1000){f.push([PACE[i],PACE[i+1],PACE[i+2]]);i+=2;}const fi=[];for(let i=1;i<f.length;i++)fi.push(f[i][0]-f[i-1][0]);const q=(a,p)=>{a=[...a].sort((x,y)=>x-y);return +(a[Math.floor(a.length*p)]||0).toFixed(1)};return JSON.stringify({raf:[q(d,.5),q(d,.95)],frame:[q(fi,.5),q(fi,.9),q(fi,.99)],step:[q(f.map(x=>x[1]),.5),q(f.map(x=>x[1]),.95)],draw:[q(f.map(x=>x[2]),.5),q(f.map(x=>x[2]),.95)],n:fi.length});},sunHeight,moonPhase,bow(){ron.userData.bow();},ron:()=>({...ron.userData.S,xy:ronXY}),flyNow(){flyOn=5.5;flyDir=1;flock.material.uniforms.uDir.value=1;flock.userData={y:10,z:-38,v:5};},step,draw,bench(){const gl=renderer.getContext(),px=new Uint8Array(4),names=['sky','ground','nearGrass','farGrass','plumes','lilies','mist','leaves','wisps','weather','hill','katana'],kids=scene.children.slice(0,12);paused=true;
+ },xp,go,snap,scroll,poseScroll,duel,vault,asfa,morning,post,grade,pace(){const r=PACE.filter(v=>v<0).map(v=>-v),d=[];for(let i=1;i<r.length;i++)d.push(r[i]-r[i-1]);const f=[];for(let i=0;i<PACE.length;i++)if(PACE[i]>0&&PACE[i]>1000){f.push([PACE[i],PACE[i+1],PACE[i+2]]);i+=2;}const fi=[];for(let i=1;i<f.length;i++)fi.push(f[i][0]-f[i-1][0]);const q=(a,p)=>{a=[...a].sort((x,y)=>x-y);return +(a[Math.floor(a.length*p)]||0).toFixed(1)};return JSON.stringify({raf:[q(d,.5),q(d,.95)],frame:[q(fi,.5),q(fi,.9),q(fi,.99)],step:[q(f.map(x=>x[1]),.5),q(f.map(x=>x[1]),.95)],draw:[q(f.map(x=>x[2]),.5),q(f.map(x=>x[2]),.95)],n:fi.length});},sunHeight,moonPhase,bow(){ron.userData.bow();},ron:()=>({...ron.userData.S,xy:ronXY}),flyNow(){flyOn=5.5;flyDir=1;flock.material.uniforms.uDir.value=1;flock.userData={y:10,z:-38,v:5};},step,draw,bench(){const gl=renderer.getContext(),px=new Uint8Array(4),names=['sky','ground','nearGrass','farGrass','plumes','lilies','mist','leaves','wisps','weather','hill','katana'],kids=scene.children.slice(0,12);paused=true;
   const ms=(n=14)=>{const f=()=>{step(.01);draw();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);};f();f();const t=performance.now();for(let i=0;i<n;i++)f();return +((performance.now()-t)/n).toFixed(1);};
   const r={all:ms()};kids.forEach((k,i)=>{k.visible=false;r['-'+names[i]]=ms(8);k.visible=true;});post.on=false;r['-lens']=ms(8);post.on=true;const o=ratio;for(const q of [1,.8]){ratio=q;fit();r['ratio'+q]=ms(8);}ratio=o;fit();r.allAgain=ms();paused=false;return JSON.stringify(r);},set introT(v){introT=v;},set paused(v){paused=v;},info:()=>({fps:window.__fps,w:W,h:H,view,ratio,games:items.length,apps:data.apps.length,calls:renderer.info.render.calls})};
 (async()=>{fit();document.body.dataset.view='home';await Promise.all([document.fonts.load('40px Yuji'),loadPeaks().catch(e=>send({type:'log',msg:''+e}))]);clock();step(.001);if(!window.__test){draw();requestAnimationFrame(loop);}send({type:'ready'});})();
