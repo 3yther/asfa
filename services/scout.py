@@ -36,7 +36,6 @@ import database as db
 logger = logging.getLogger("asfa.scout")
 
 REED_BASE = "https://www.reed.co.uk/api/1.0/search"
-SERPAPI_BASE = "https://serpapi.com/search"
 
 # Email notification for new finds is handled by services/scout_notify, the
 # single alert path shared with the apprenticeship scanner (SMTP host, port and
@@ -398,43 +397,6 @@ def scan_jobs_reed(keywords, location="", limit=20) -> list:
                 if len(collected) >= limit:
                     return collected[:limit]
     return collected[:limit]
-
-
-def apply_for_job(job_id, cv_version="default", job=None) -> dict:
-    """Record an application to a previously-scanned job. Marks the scout_jobs
-    row applied (if found) and inserts a scout_applications row. Returns
-    {"id": application/job id, "status": "submitted"}.
-
-    `job`, if supplied, is the full job dict (company/title/location) threaded
-    from an upstream scan/filter step — it's preferred for the application
-    record. Otherwise job_id is matched against stored scout_jobs row ids. If
-    neither resolves to job details, a bare application keyed by job_id is still
-    recorded so the action is auditable.
-    """
-    applied_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    if not isinstance(job, dict):
-        job = next(
-            (j for j in db.get_scout_jobs() if str(j.get("id")) == str(job_id)),
-            None,
-        )
-    if job:
-        db.add_scout_application(
-            company=job.get("company", ""),
-            role=job.get("title", ""),
-            location=job.get("location", ""),
-            method=f"scout/cv:{cv_version}",
-            applied_date=applied_date,
-            status="submitted",
-        )
-        db.mark_scout_job_applied(job.get("id"))
-        return {"id": job.get("id"), "status": "submitted"}
-
-    db.add_scout_application(
-        company="", role=str(job_id), location="",
-        method=f"scout/cv:{cv_version}", applied_date=applied_date,
-        status="submitted",
-    )
-    return {"id": job_id, "status": "submitted"}
 
 
 def scan() -> int:

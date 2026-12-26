@@ -21,3 +21,14 @@ Choices made without stopping to ask, and where the brief and the repository dis
 - **Mac notifications and the Obsidian daily note are off** until you switch them on in System. Neither should start by surprise.
 - **`app.py` is not split into packages.** It would touch every test for no change you'd notice. Removing dead code does most of the good.
 - **Nothing was put on the Mac.** This work is on the branch only, so the version you use is unchanged until you say so.
+- **Reminders live on the Day page.** Command shows how many are waiting and links there, so the first screen stays calm.
+- **A reminder missed by more than 20 minutes is dropped.** "Go to bed" at breakfast helps nobody. Backups, clean-ups and scans do run late.
+- **The four evening switches became one message at 18:30**, with a part for each switch, rather than four.
+- **A saved search learns what already matches the first time it runs**, so making one doesn't send you everything at once.
+- **The microphone only listens on this Mac.** In Ronin it uses Apple's on-device recogniser. In a browser it appears only if that browser can do the same. Otherwise there is no button, because the usual browser version sends your voice to Google.
+- **What you say is logged as soon as you stop**, with Undo beside it, rather than asking you to confirm.
+- **The moving starfield and interface sounds went.** They were left from the old look, needed a 600 KB download from another site, and the pages already have their own backdrop.
+- **The portfolio was corrected where it described ASFA** (it said password-gated, with trading and an AI layer). Your experience, education and wording are otherwise as they were.
+- **Interactive pages keep a strict script policy** with a one-time code per page. Pictures may still come from the web, because the bottle search shows results before you pick one.
+- **Rows for old features stay forever** unless you ask. The September split, interviews, sign-in sessions and old agents are still in the database.
+- **Ronin's `overhaul` branch has the microphone too.** Your installed Ronin was not rebuilt.

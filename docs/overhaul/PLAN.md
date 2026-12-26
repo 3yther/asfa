@@ -19,3 +19,9 @@ Every task names the findings it answers. ASFA works after each one: the suite p
 | 13 | Obsidian daily note | A17 | `obsidian_sync.py` | Low: writes only its own files | Tests against a temporary vault |
 | 14 | A mic that works | A21 | `hive.js`, `desktop/app/main.swift` | Medium: needs the Mac to build | Browser test; Ronin when the Mac is awake |
 | 15 | SQLite settings, dead files, docs | A22, A24, A25, A26 | several | Low | Suite, vulture, links in docs |
+
+## Outcome
+
+All fifteen were done, in this order: 1; then 2, 3, 4, 6, 7, 8, 9, 10, 13 and 5 together, because they share the top of `app.py`; then 11, 12 and 14; then 15. What came up along the way is A28 to A36 in `AUDIT.md`, with what isn't resolved.
+
+An existing database opens with every row in place. That was checked on a copy made by the old version: 85 tables, the same counts before and after, three empty tables added.

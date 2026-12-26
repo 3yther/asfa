@@ -599,7 +599,7 @@ def report(snap):
         pct = f"  ({100 * not_fetched / site:.0f}% of slots)" if site else ""
         verdict = "  <-- TRUE shortfall" if not_fetched > 0 else "  (none missing)"
         print(f"    slots never fetched        : {not_fetched}{pct}{verdict}")
-    print(f"    of fetched slots:")
+    print("    of fetched slots:")
     print(f"      site-side duplicates     : {c.get('site_side_duplicate_cards')}"
           f"   (same vacancy, another location)")
     print(f"      locations merged in      : {c.get('extra_locations_merged')}")

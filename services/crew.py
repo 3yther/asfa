@@ -24,7 +24,6 @@ from services.hive import _nice, _open_roles, _rows
 logger = logging.getLogger("asfa.crew")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = "3yther/asfa"
-PH = "%s"
 
 
 def _ready():
@@ -371,14 +370,6 @@ def save_week_note():
     with open(os.path.join(d, name), "w", encoding="utf-8") as fh:
         fh.write(body)
     return {"ok": True, "message": f"Saved to Obsidian in Life, ASFA Weeks, as “{name[:-3]}”."}
-
-
-def _has(table, col):
-    try:
-        _rows(f"SELECT {col} FROM {table} LIMIT 1")
-        return True
-    except Exception:
-        return False
 
 
 # every: hours between runs. Order is the order on screen; orbit is the ring in Mission Control.

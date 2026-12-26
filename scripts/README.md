@@ -9,16 +9,15 @@ natural language. Talks to the `database` layer directly (no Flask/auth needed).
 `requirements.txt`). Uses the high-level `FastMCP` API over stdio.
 
 ### Tools
-Read: `get_mission_status`, `get_gym_summary(days=7)`, `get_scout_pipeline`,
+Read: `get_day`, `list_exercises`, `get_mission_status` (what needs doing next), `get_gym_summary(days=7)`, `get_scout_pipeline`,
 `get_scent_recommendation`, `get_body_comp_latest`,
 `search_audit_log(query)`, `list_agents`.
-Write (token-guarded): `log_gym_set(exercise, weight, reps, rpe, token)`,
-`add_scout_job(title, company, url, token)`, `move_scout_job(job_id, stage, token)`.
+Write: `log_meal`, `log_water`, `log_sleep`, `log_steps`, `log_body_weight`, `log_gym_set`, `log_workout`, `log_cardio`,
+`log_spending`, `delete_entry`, `add_scout_job`, `move_scout_job`.
 
-### Auth
-Write tools require a `token` argument matching `ASFA_MCP_TOKEN` (which defaults
-to `APP_PASSWORD`). If neither is set in the server's environment, **write tools
-are disabled** and only read tools work. Read tools are open (stdio is local).
+### Who may write
+On your own Mac, set `ASFA_MCP_TRUST_LOCAL=1` in the client's config and nothing else is needed. Otherwise each writing
+tool needs a `token` that matches `ASFA_MCP_TOKEN`. With neither set, every tool that writes refuses.
 
 ### Run manually
 ```bash
@@ -27,17 +26,13 @@ ASFA_DB_PATH=/path/to.db python scripts/asfa_mcp.py   # target a specific DB
 ```
 
 ### Claude Desktop
-Already registered in `~/Library/Application Support/Claude/claude_desktop_config.json`
-as the `asfa` server (read tools work immediately). To enable the write tools,
-set the token in that entry's `env`:
 ```json
 "asfa": {
   "command": ".../.venv/bin/python",
   "args": [".../scripts/asfa_mcp.py"],
-  "env": { "ASFA_MCP_TOKEN": "<your APP_PASSWORD>" }
+  "env": { "ASFA_MCP_TRUST_LOCAL": "1", "DATABASE_URL": "..." }
 }
 ```
-Then restart Claude Desktop. Leaving `ASFA_MCP_TOKEN` empty keeps writes off.
 
 ## `import_renpho.py` — Renpho CSV import → `body_composition`
 

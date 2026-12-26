@@ -3,7 +3,7 @@ every point is something really logged. An area with nothing in it is left out,
 so the picture never shows a connection that isn't there.
 """
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import database as db
 
@@ -152,6 +152,12 @@ def _next(today, areas):
     return out[:5]
 
 
+def _waiting():
+    """Reminders from the last few days that haven't been cleared, as the Day page counts them."""
+    recent = (datetime.now() - timedelta(days=4)).isoformat(" ")
+    return sum(1 for n in db.get_notifications(50) if not n["is_read"] and str(n["created_at"]).replace("T", " ") > recent)
+
+
 def snapshot():
     today = db.today_str()
     areas = []
@@ -170,6 +176,6 @@ def snapshot():
     except Exception as e:
         logger.error("hive next failed: %s", e)
         todo = []
-    return {"date": today, "areas": areas, "next": todo,
+    return {"date": today, "areas": areas, "next": todo, "waiting": _waiting(),
             "today": {"calories": round(m["total_calories"]), "protein": round(m["total_protein"]),
                       "water": round(db.get_water_logged(today) / 1000, 1), "steps": db.get_steps_day_total(today), "sets": sets}}

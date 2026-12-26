@@ -1,3 +1,5 @@
+> Written when ASFA ran on Railway. It runs on the Mac now, so wherever this says production, use the Mac's own `DATABASE_URL`. The import script itself is unchanged.
+
 # Importing the tracker spreadsheet into PRODUCTION
 
 The one-time import that seeds `scout_programmes` from your workbook. Running

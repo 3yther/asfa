@@ -196,7 +196,7 @@ function tell(m, ok, u) { say.className = ok ? 'on' : 'on no'; say.firstElementC
 function fill(d) {
   const n = (k, v) => { const e = $(`[data-k=${k}]`); if (e.textContent !== v) e.textContent = v; };
   n('calories', d.today.calories.toLocaleString('en-GB')); n('protein', d.today.protein + ' g'); n('water', d.today.water + ' L'); n('steps', d.today.steps.toLocaleString('en-GB')); n('sets', String(d.today.sets));
-  const ol = $('#next'); ol.innerHTML = ''; $('#calm').hidden = !!d.next.length;
+  const ol = $('#next'); ol.innerHTML = ''; $('#calm').hidden = !!(d.next.length || d.waiting); $('.more').textContent = d.waiting ? `${d.waiting} reminder${d.waiting === 1 ? '' : 's'} waiting` : 'Your day';
   d.next.forEach(o => { const li = document.createElement('li'), a = document.createElement(o.page ? 'a' : 'button'); a.textContent = o.t; if (o.page) a.href = o.page; else a.onclick = () => { box.value = o.fill; box.focus(); box.select(); }; if (o.hot) li.className = 'hot'; li.append(a); ol.append(li); });
 }
 let sig = '';

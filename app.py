@@ -2915,7 +2915,7 @@ def _scout_listing_rows(archived=None):
     `?source=` filters the mix: all (default) | job | apprenticeship. The param
     is named `source` because that's the dashboard's filter vocabulary, but it
     maps to the `listing_type` column — `scout_jobs.source` already means the
-    provider (reed / google_jobs / gov_uk). See INTEGRATION_NOTES.md.
+    provider (reed / google_jobs / gov_uk). See docs/notes-scout.md.
 
     Jobs keep the existing raw-SQL read path untouched; only the apprenticeship
     branch goes through the ORM, and the combined view merges both newest-first.

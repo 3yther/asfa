@@ -119,20 +119,6 @@ def lookup_barcode(code: str):
     }
 
 
-def estimate_portion(energy_per_100g, user_input_calories):
-    """Back out an approximate portion weight (grams) from the calories the user
-    thinks they ate, for people logging without a scale:
-
-        portion_grams = (user_input_calories / energy_per_100g) * 100
-
-    Returns None if energy_per_100g is missing or zero (can't divide)."""
-    energy = _num(energy_per_100g)
-    cals = _num(user_input_calories)
-    if not energy or cals is None:
-        return None
-    return round((cals / energy) * 100, 1)
-
-
 def _fdc_api_key() -> str:
     return (os.getenv("FDC_API_KEY") or "").strip() or "DEMO_KEY"
 
@@ -213,7 +199,6 @@ MASS_TO_G = {"g": 1.0, "kg": 1000.0, "oz": 28.35, "lb": 453.6}
 # Count-based units resolved via PIECE_WEIGHTS below. `scoop` is a fixed 30g
 # alias (a standard protein scoop) rather than a per-food lookup.
 _COUNT_UNITS = {"piece", "scoop"}
-VALID_UNITS = set(VOLUME_TO_ML) | set(MASS_TO_G) | _COUNT_UNITS
 
 # Fallback density (g/ml) when a food matches nothing below. 0.6 is a middling
 # dry-good; convert_to_grams flags estimated=True whenever it is used so the UI

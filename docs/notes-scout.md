@@ -1,4 +1,6 @@
-# INTEGRATION_NOTES.md — Apprenticeship Radar → Scout
+> A record of how the apprenticeship half joined Scout in 2026. For how things are now, read `CLAUDE.md`.
+
+# docs/notes-scout.md — Apprenticeship Radar → Scout
 
 Phase 0 audit + every mapping / convention decision made while merging
 **Apprenticeship Radar** (`~/Downloads/apprenticeship-radar`) into **Scout**.

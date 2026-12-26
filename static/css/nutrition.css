@@ -173,8 +173,6 @@
 .nutrition-screen .nh-pill-tpl { border-color: var(--line-bright); }
 
 /* ── Calories-left headline (legacy fallback, kept harmless) ──────────────── */
-.nutrition-screen .nh-cals { text-align: center; margin: 8px 0 18px; }
-.nutrition-screen .nh-cals .readout-l { font-size: 46px; color: var(--cyan); line-height: 1.05; }
 
 /* ── Entry: SEARCH / QUICK-ADD tabs ───────────────────────────────────────── */
 .nutrition-screen .nh-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
@@ -337,8 +335,6 @@
 
 @media (max-width: 560px) {
   .nutrition-screen { padding: 14px 12px 120px; }
-  .nutrition-screen .nh-cals .readout-l { font-size: 40px; }
-  .nutrition-screen .nh-macro-val b { font-size: 19px; }
   .nutrition-screen .nh-ring-lg svg { width: 168px; height: 168px; }
   .nutrition-screen .nh-week-bars { height: 40px; }
   .nutrition-screen .nh-grade { font-size: 56px; }

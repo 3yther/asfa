@@ -22,7 +22,7 @@ High means lost data, wrong information about you, a crash or a security hole. M
 |---|---|---|---|---|---|
 | A01 | High | Data loss | A nightly job permanently deletes every entry in the applications log 14 days after its date, whatever its stage | `database.py:4879`, `services/scheduler.py:541` | Never delete applications. Only untouched automatic listings may be cleared |
 | A02 | High | Scheduler | Daily jobs give up if they are 60 seconds late. A laptop is asleep at most of those times (00:00, 02:00, 03:00), so they rarely run | `services/scheduler.py`, every `misfire_grace_time=60` | Let daily jobs run late, once, when the Mac wakes [S3] |
-| A03 | High | Errors | A list, or text where a number belongs, crashes 146 of the writes with a raw error page | Probe, `after/probe.txt` | One checked way to read JSON, and tidy JSON errors for every `/api` route |
+| A03 | High | Errors | A list, or text where a number belongs, crashes 146 of the writes with a raw error page | Sending every write empty, wrong-type and oversized bodies. Now `tests/test_every_address.py` | One checked way to read JSON, and tidy JSON errors for every `/api` route |
 | A04 | High | Errors | `POST /api/agents/<id>/xp` with a huge number loops forever and takes a worker thread with it | Probe: timed out at 40 s | Removed with the old agents (A10) |
 | A05 | High | Security | 8 packages have published holes: pypdf, Pillow, Flask, Flask-Cors, Werkzeug, requests, certifi, python-dotenv | pip-audit | Update them, drop the ones nothing needs |
 | A06 | High | Security | `python app.py` opens ASFA to the whole network with the debugger on, and the debugger runs any code it is sent | `app.py:5814` | Bind to 127.0.0.1, debugger off [S1] |
@@ -50,9 +50,48 @@ High means lost data, wrong information about you, a crash or a security hole. M
 
 Mission Control, the Cosmos black hole, the thirteen agents, the scent pictures, the morning summary and the Claude tools were rebuilt on 25 December, just before this audit. They were checked again here and had no High or Medium finding.
 
+### Found while making the changes
+
+A second and third pass, reading what was left, then using the finished version as a first-time user with an empty database and pressing everything.
+
+| ID | Severity | Area | What was wrong | How it was found |
+|---|---|---|---|---|
+| A28 | Medium | Limits | ASFA allowed itself 50 writes an hour and 200 a day, so a long gym session could have been refused | Reading the limiter |
+| A29 | High | Privacy | The gym's "Ask trainer" box was still in the page, called an address that no longer worked, and had a line of personal details written into the public code | Pressing every button |
+| A30 | Medium | Saved searches | Nothing ever ran them, so a saved search never told you anything | Following what calls what |
+| A31 | Medium | Alerts | Four of the reminder switches in System were connected to nothing | Same |
+| A32 | Medium | First use | On a new database, a page asking for several things at once had them all create the same table, and some failed | Opening an empty copy |
+| A33 | Medium | Fuel | Hidden parts of the page were showing: an empty results box, and the Quick-add form under Search | Looking at the page |
+| A34 | Low | Dialogs | Escape didn't close the ones in Gym and Fuel | Pressing every button |
+| A35 | Low | Dates | Scout showed "Tue, 29 Dec 2026 00:00:00 GMT" and "gov_uk" | Looking at the page |
+| A36 | Low | Weight | 62 KB of the main stylesheet belonged to pages that are gone | Checking each rule against the pages |
+
+## Where it stands
+
+Every finding above is fixed, except as noted here.
+
+| | Before | After |
+|---|---|---|
+| Tests | 1,317 passed, 1 skipped | 1,881 passed, 1 skipped |
+| Lines covered | 75% | 82% |
+| Ways to crash it with bad input | 146, and 1 endless request | 0, on SQLite and Postgres |
+| Addresses | 283 | 173 |
+| `app.py` and `database.py` | 17,900 lines | 12,200 |
+| Packages with known holes | 8 | 1, with no fix published |
+| WCAG A and AA problems | on 4 pages | none found, on 19 pages and tabs at two sizes |
+| Things loaded from other sites | fonts, charts, 3D | nothing |
+
+### Not resolved
+
+- **Pillow** has one published hole (CVE-2026-137940) with no fixed version yet. ASFA only opens pictures you add yourself. The Pyro agent will say when an update is out.
+- **The microphone in Ronin** compiles without warnings, and your Mac has the on-device recogniser. Nobody has spoken to it yet: that needs Ronin rebuilt and you to press Allow.
+- **The personal line in A29** is gone from the code but stays in the public history. Removing it there means rewriting history, which this work was not allowed to do.
+- **Telegram** needs a new bot token.
+- **A26, in part:** SQLite now waits for locks and syncs safely, but foreign keys are still not enforced there. Turning that on could make old rows undeletable. Your Mac uses Postgres, which does enforce them.
+
 ## Inventory
 
-Status when the audit was taken. "Tested" means a test calls the route or its function.
+Status when the audit was taken, before anything was changed. "Tested" means a test calls the route or its function.
 
 ### Routes
 

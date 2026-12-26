@@ -1,3 +1,5 @@
+> A record of past gym fixes. For how things are now, read `CLAUDE.md`.
+
 # Gym module bug-fix notes (branch: feat/gym-bug-fixes)
 
 Resolution log for the five interconnected gym issues. Version tags:

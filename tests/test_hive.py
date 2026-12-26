@@ -127,3 +127,12 @@ def test_typed_text_is_not_changed(typed):
 @pytest.mark.parametrize("said", ["", "one", "the and of", "hundred hundred thousand", "point point", "a", "six seven eight nine ten"])
 def test_odd_speech_never_crashes(said):
     assert "message" in q.run(said)
+
+
+def test_command_counts_the_reminders_waiting():
+    db.mark_notifications_read()
+    assert hive.snapshot()["waiting"] == 0
+    db.add_notification("Drink something", "water")
+    assert hive.snapshot()["waiting"] == 1
+    db.mark_notifications_read()
+    assert hive.snapshot()["waiting"] == 0

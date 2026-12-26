@@ -3,7 +3,7 @@
   const { api, h, say, oops, fill, day, money } = UI, $ = (q) => document.querySelector(q), values = (f) => Object.fromEntries(new FormData(f));
 
   const reminders = () => fill("#reminders", async () => {
-    const rows = (await api("/api/notifications")).notifications.filter((n) => !n.is_read && Date.now() - new Date(String(n.created_at).replace(" ", "T")) < 4 * 864e5);
+    const rows = (await api("/api/notifications")).notifications.filter((n) => !n.is_read && Date.now() - new Date(String(n.created_at).slice(0, 19).replace(" ", "T") + "Z") < 4 * 864e5);
     if (!rows.length) return h("p.soft", {}, "Nothing waiting.");
     return [h("ul.list", {}, rows.map((n) => h("li", {}, h("span", {}, n.message), h("small", {}, day(n.created_at))))),
       h("div.row", {}, h("button.link", { type: "button", onclick: () => api("/api/notifications/read", {}).then(reminders).catch(oops) }, "Clear them"))];

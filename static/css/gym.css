@@ -126,9 +126,8 @@
 .bodygraph-view { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .bg-view-label { font: 600 0.82rem/1 Inter, system-ui, sans-serif; letter-spacing: 0; color: var(--muted); margin-bottom: 6px; }
 .bg-svg-holder { width: 100%; }
-.bg-svg-holder svg.bh-svg { width: 100%; height: auto; max-height: 320px; display: block; overflow: visible; }
 .bh-muscle { stroke: rgba(0,0,0,.45); stroke-width: .4; transition: filter .18s ease; }
-.bh-muscle[style*="cursor: pointer"]:hover,
+
 .bh-muscle:hover { filter: brightness(1.4) drop-shadow(0 0 3px rgba(var(--primary-rgb),.7)); }
 
 .bodygraph-tooltip {
@@ -284,10 +283,6 @@
   padding: 6px 10px; margin-bottom: 8px; line-height: 1.45;
 }
 .ec-plan .plan-label { color: var(--muted); font-weight: 700; letter-spacing: 0; margin-right: 5px; }
-.ec-overload {
-  font-size: 0.82rem; color: var(--gym-green); background: rgba(63,185,80,.12);
-  border: 1px solid rgba(63,185,80,.3); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px;
-}
 
 /* set rows */
 .set-row {
@@ -337,12 +332,6 @@
 .set-check:hover { border-color: var(--gym-green); color: var(--gym-green); }
 .set-row.done .num-input, .set-row.done .set-type-sel { background: rgba(63,185,80,.1); border-color: rgba(63,185,80,.35); color: var(--gym-green); }
 .set-row.done .set-check { background: var(--gym-green); border-color: var(--gym-green); color: #001008; }
-.set-row.done .set-del { display: inline-flex; }
-.set-del {
-  display: none; width: 44px; height: 44px; min-height: 44px; border-radius: 10px; cursor: pointer;
-  background: rgba(255,77,77,.1); border: 1px solid rgba(255,77,77,.3); color: var(--gym-red);
-  align-items: center; justify-content: center;
-}
 
 .add-set-btn { width: 100%; margin-top: 6px; background: rgba(var(--primary-rgb),.06); border: 1px dashed rgba(var(--primary-rgb),.3); color: var(--gym-cyan); }
 .add-set-btn:hover { background: rgba(var(--primary-rgb),.12); }
@@ -429,8 +418,6 @@ body.rest-active .exercise-list { padding-bottom: 210px; }
 .modal-close:hover { border-color: var(--gym-red); color: var(--gym-red); }
 .modal h2 { font-size: 1.3rem; margin-bottom: 6px; }
 .modal h3 { font-size: 1rem; margin-bottom: 12px; }
-.video-frame { position: relative; width: 100%; padding-bottom: 56.25%; border-radius: 12px; overflow: hidden; margin-bottom: 14px; background: #000; }
-.video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .modal-section { margin-bottom: 16px; }
 .modal-section h4 { font-size: .82rem; color: var(--gym-cyan); margin-bottom: 6px; letter-spacing: 0; }
 .modal-steps { font-size: .82rem; line-height: 1.7; color: var(--text); white-space: pre-line; }

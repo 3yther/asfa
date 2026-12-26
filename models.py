@@ -1,6 +1,6 @@
 """SQLAlchemy models for Scout's apprenticeship half.
 
-Ported from the standalone Apprenticeship Radar project. See INTEGRATION_NOTES.md
+Ported from the standalone Apprenticeship Radar project. See docs/notes-scout.md
 for the full audit — the short version:
 
   * ASFA's primary data layer is `database.py`: hand-written SQL over raw

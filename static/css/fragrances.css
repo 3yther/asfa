@@ -93,7 +93,6 @@
   border-radius: var(--radius);
   font-size: .85rem;
 }
-.rs-icon { width: 22px; text-align: center; }
 .rs-text { flex: 1; color: var(--text); }
 .rs-text b { color: var(--primary-hi); font-weight: 600; }
 .rs-label { font-size: 0.82rem; letter-spacing: 0; color: var(--muted); text-transform: none; }
@@ -359,14 +358,6 @@
 }
 
 /* ── Dashboard "Today's Scent" card (lives on command.html) ──────────── */
-#scent-card .scent-line { display: flex; align-items: center; gap: 12px; }
-#scent-card .scent-name { font-weight: 700; color: var(--text); font-size: .95rem; }
-#scent-card .scent-context { font-size: 0.82rem; color: var(--primary); }
-#scent-card .scent-steps { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
-#scent-card .scent-wear {
-  margin-left: auto; min-height: 44px; padding: 8px 16px;
-  white-space: nowrap;
-}
 
 /* ── Mobile (≤480px): horizontal swipe shelf, stacked hero ───────────── */
 @media (max-width: 640px) {

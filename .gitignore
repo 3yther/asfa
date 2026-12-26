@@ -51,3 +51,4 @@ static/cv/
 interview_qa_seed.json
 
 frontend/node_modules
+.coverage

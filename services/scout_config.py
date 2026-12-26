@@ -260,7 +260,6 @@ DEFAULT_WATCHLIST_EMPLOYERS = (
 
 REASON_TITLE = "title_excluded"
 REASON_EMPLOYER = "employer_excluded"
-REASON_NOT_DIGITAL = "no_digital_signal"
 # The listing states an apprenticeship standard and it is not a Digital one.
 # Stronger than a title guess, because the standard is what the apprentice
 # actually trains towards.

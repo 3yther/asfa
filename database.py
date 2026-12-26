@@ -2275,19 +2275,6 @@ def mark_notifications_read():
         cur.execute("UPDATE notifications SET is_read = 1 WHERE is_read = 0")
 
 
-def ping():
-    """Lightweight DB connectivity check (SELECT 1). Returns True on success,
-    False on any failure. Used by the mission-control health endpoint."""
-    try:
-        with get_db() as conn:
-            cur = conn.cursor()
-            cur.execute("SELECT 1")
-            cur.fetchone()
-        return True
-    except Exception:
-        return False
-
-
 # ── Key-value store (scheduler state, snapshots) ───────────────────────────────
 
 def kv_get(key, default=None):
@@ -2620,7 +2607,7 @@ def init_apprenticeships():
         cur = conn.cursor()
         # NOTE: `source` is NOT reused for the job/apprenticeship split — it
         # already holds the provider (reed / google_jobs / gov_uk) and
-        # overloading it would break services/scout.py. See INTEGRATION_NOTES.md.
+        # overloading it would break services/scout.py. See docs/notes-scout.md.
         _add_column(cur, "scout_jobs", "listing_type", "TEXT DEFAULT 'job'")
         _add_column(cur, "scout_jobs", "external_ref", "TEXT")
         _add_column(cur, "scout_jobs", "employer_id", "INTEGER")
@@ -3338,7 +3325,7 @@ def set_scout_programme_stage(programme_id: int, stage: str, **user_fields) -> b
             vals.append(value)
     if not updates:
         return False
-    updates += [f"edited_in_scout = 1", f"updated_at = {ph}"]
+    updates += ["edited_in_scout = 1", f"updated_at = {ph}"]
     vals.append(now)
     vals.append(programme_id)
     with get_db() as conn:
@@ -5646,7 +5633,7 @@ def get_gym_sets_for_export(start_date=None, end_date=None) -> list:
     with get_db() as conn:
         cur = conn.cursor()
         ph = "%s" if USE_POSTGRES else "?"
-        sql = (f"""SELECT s.date AS date, e.name AS exercise,
+        sql = ("""SELECT s.date AS date, e.name AS exercise,
                           e.exercise_type AS exercise_type, e.muscle_group AS muscle_group,
                           st.weight_kg AS weight_kg, st.reps AS reps, st.rpe AS rpe,
                           st.set_type AS set_type, st.is_pr AS is_pr
