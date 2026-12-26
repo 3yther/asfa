@@ -137,15 +137,21 @@ def test_stage_cannot_be_null_so_the_null_guard_is_belt_and_braces(clean_pipelin
                 ("Legacy row", "ACME", _ago_stamp(40), _ago_stamp(40)))
 
 
-def test_preview_counts_applications_by_status(clean_pipeline):
-    _seed_application("pending", days_old=40)
-    _seed_application("interview", days_old=40)
-    _seed_application("pending", days_old=1)   # inside the window
+def test_applications_are_never_deleted(clean_pipeline):
+    """The nightly job used to remove every application 14 days after its date."""
+    _seed_application("pending", days_old=60)
+    _seed_application("interview", days_old=400)
 
-    r = db.preview_job_pipeline_cleanup(days=14)
+    assert db.preview_job_pipeline_cleanup(days=14)["applications_total"] == 0
+    assert db.cleanup_job_pipeline(days=14)["applications"] == 0
+    assert len(db.get_scout_applications()) == 2
 
-    assert r["applications_by_status"] == {"interview": 1, "pending": 1}
-    assert r["applications_total"] == 2
+
+def test_a_note_protects_an_old_saved_role(clean_pipeline):
+    pid = db.add_scout_pipeline_job("Apprentice", "ACME", stage="saved", notes="Ask about the start date")
+    with db.get_db() as conn:
+        conn.cursor().execute("UPDATE scout_pipeline SET created_at = ?, updated_at = ? WHERE id = ?", (_ago_stamp(60), _ago_stamp(60), pid))
+    assert db.cleanup_job_pipeline(days=14)["pipeline"] == 0
 
 
 def test_preview_window_is_configurable(clean_pipeline):

@@ -4744,7 +4744,7 @@ def preview_job_pipeline_cleanup(days: int = 14) -> dict:
 
     Same cutoff arithmetic and the same WHERE clauses as the real job, but
     SELECTed and grouped so you can see what it would take, broken down by
-    pipeline stage and application status.
+    pipeline stage.
 
     `pipeline_exempt_by_stage` is the part worth reading: rows past the cutoff
     that the stage exemption saves. It is reported separately from
@@ -4758,8 +4758,7 @@ def preview_job_pipeline_cleanup(days: int = 14) -> dict:
           "pipeline_total":      N,
           "pipeline_exempt_by_stage": {stage: count, ...},  # old but tracked
           "pipeline_exempt_total":    N,
-          "applications_by_status": {status: count, ...},
-          "applications_total":  N,
+          "applications_total":  0,    # applications are never deleted
           "total":               N,
           "pipeline_surviving_by_stage": {stage: count, ...},  # inside window
         }
@@ -4777,7 +4776,6 @@ def preview_job_pipeline_cleanup(days: int = 14) -> dict:
         "pipeline_total": 0,
         "pipeline_exempt_by_stage": {},
         "pipeline_exempt_total": 0,
-        "applications_by_status": {},
         "applications_total": 0,
         "total": 0,
         "pipeline_surviving_by_stage": {},
@@ -4791,7 +4789,7 @@ def preview_job_pipeline_cleanup(days: int = 14) -> dict:
         cur.execute(
             f"SELECT stage, COUNT(*) AS n FROM scout_pipeline "
             f"WHERE COALESCE(updated_at, created_at) < {ph} "
-            f"AND (stage IS NULL OR stage = {ph}) "
+            f"AND (stage IS NULL OR stage = {ph}) AND COALESCE(notes, '') = '' "
             f"GROUP BY stage ORDER BY stage",
             (cutoff, SCOUT_AUTO_STAGE))
         for row in cur.fetchall():
@@ -4821,28 +4819,17 @@ def preview_job_pipeline_cleanup(days: int = 14) -> dict:
             r = dict(row)
             out["pipeline_surviving_by_stage"][r["stage"] or "(null)"] = r["n"]
 
-        cur.execute(
-            f"SELECT status, COUNT(*) AS n FROM scout_applications "
-            f"WHERE applied_date IS NOT NULL AND applied_date < {ph} "
-            f"GROUP BY status ORDER BY status",
-            (cutoff_date,))
-        for row in cur.fetchall():
-            r = dict(row)
-            out["applications_by_status"][r["status"] or "(null)"] = r["n"]
-        out["applications_total"] = sum(out["applications_by_status"].values())
-
-    out["total"] = out["pipeline_total"] + out["applications_total"]
+    out["total"] = out["pipeline_total"]
     return out
 
 
 def cleanup_job_pipeline(days: int = 14) -> dict:
-    """Delete untouched job pipeline entries, and applications, older than `days`.
+    """Clear untouched automatic pipeline entries older than `days`.
 
-    Deletes from:
-    - scout_pipeline: rows older than the cutoff that are still at
-      SCOUT_AUTO_STAGE. Anything the user moved to a SCOUT_TRACKED_STAGES stage
-      is EXEMPT and kept indefinitely — see below.
-    - scout_applications: where applied_date is older than cutoff
+    Deletes scout_pipeline rows past the cutoff that are still at SCOUT_AUTO_STAGE.
+    Anything the user moved to a SCOUT_TRACKED_STAGES stage is EXEMPT and kept
+    indefinitely, as is anything with a note on it, and every scout_applications row: the user typed those in,
+    and an application is still worth knowing about long after the day it was sent.
 
     The stage exemption is the point of this function, not an optimisation. The
     job exists to stop auto-backfilled job alerts piling up, and every scraped
@@ -4858,7 +4845,6 @@ def cleanup_job_pipeline(days: int = 14) -> dict:
     _ensure_scout_tables()
     now = datetime.now()
     cutoff = (now - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
-    cutoff_date = (now - timedelta(days=days)).strftime("%Y-%m-%d")
 
     deleted = {"pipeline": 0, "applications": 0}
 
@@ -4872,16 +4858,9 @@ def cleanup_job_pipeline(days: int = 14) -> dict:
         cur.execute(
             f"DELETE FROM scout_pipeline WHERE "
             f"COALESCE(updated_at, created_at) < {ph} "
-            f"AND (stage IS NULL OR stage = {ph})",
+            f"AND (stage IS NULL OR stage = {ph}) AND COALESCE(notes, '') = ''",
             (cutoff, SCOUT_AUTO_STAGE))
         deleted["pipeline"] = cur.rowcount if cur.rowcount and cur.rowcount > 0 else 0
-
-        # Delete scout_applications entries older than cutoff (by date, not datetime)
-        cur.execute(
-            f"DELETE FROM scout_applications WHERE "
-            f"applied_date IS NOT NULL AND applied_date < {ph}",
-            (cutoff_date,))
-        deleted["applications"] = cur.rowcount if cur.rowcount and cur.rowcount > 0 else 0
 
     deleted["total"] = deleted["pipeline"] + deleted["applications"]
     return deleted

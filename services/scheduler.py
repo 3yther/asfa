@@ -338,23 +338,12 @@ def archive_stale_jobs():
 
 @audited("scout", "cleanup_job_pipeline")
 def cleanup_job_pipeline():
-    """02:30 Europe/London — permanently delete job pipeline entries and
-    applications older than 14 days.
+    """02:30 — clear automatic listings nobody has touched for 14 days.
 
-    This is a hard delete: pipeline entries and old applications are removed
-    from the database to prevent bloat and keep the interface responsive.
-    """
+    Anything you moved, wrote a note on, or logged as an application stays."""
     try:
         result = db.cleanup_job_pipeline(days=14)
-        total = result["total"]
-        pipeline = result["pipeline"]
-        apps = result["applications"]
-        logger.info("job pipeline cleanup: %d entries deleted (pipeline=%d, applications=%d)",
-                    total, pipeline, apps)
-        if total > 0:
-            _notify(f"🧹 Job pipeline cleanup: deleted {total} old entries "
-                   f"({pipeline} pipeline, {apps} applications)",
-                   kind="cleanup", telegram=False)
+        logger.info("job pipeline cleanup: %d untouched listings cleared", result["pipeline"])
     except Exception as e:
         logger.error(f"job pipeline cleanup failed: {e}")
 
