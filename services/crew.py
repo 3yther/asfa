@@ -10,7 +10,6 @@ import json
 import logging
 import os
 import re
-import shutil
 import stat
 import subprocess
 import threading
@@ -110,7 +109,7 @@ def sentinel():
 
 
 def warden():
-    """Watches backups, disk space and whether ASFA is up to date."""
+    """Watches backups, what is filling this Mac, and whether ASFA is up to date. It never deletes anything."""
     out = []
     d = os.path.expanduser(os.environ.get("BACKUP_DIR", "~/Amir/Backups/asfa/nightly"))
     files = sorted((os.path.join(d, f) for f in os.listdir(d) if f.endswith(".dump")), key=os.path.getmtime) if os.path.isdir(d) else []
@@ -121,9 +120,8 @@ def warden():
         out.append(_f(f"Last backup {ago}", f"{size:.1f} MB, {_n(len(files), 'copy', 'copies')} kept", "act" if age > 50 else "ok"))
     else:
         out.append(_f("No backups found", d, "act"))
-    use = shutil.disk_usage(ROOT)
-    free = use.free / 1e9
-    out.append(_f(f"{free:.0f} GB free on this Mac", f"{use.used / use.total * 100:.0f}% full", "act" if free < 10 else "ok"))
+    from services import storage
+    out += storage.findings(_f)
     if db.USE_POSTGRES:
         out.append(_f(f"Database is {_rows('SELECT pg_database_size(current_database()) AS n')[0]['n'] / 1e6:.0f} MB", level="ok"))
     if _git("rev-parse", "HEAD"):
@@ -393,7 +391,7 @@ CREW = [
     {"id": "ledger", "name": "Ledger", "role": "Bookkeeper", "job": "Adds up your spending", "every": 12, "fn": ledger},
     {"id": "auto-docs", "name": "Auto-Docs", "role": "Writer", "job": "Writes up your week", "every": 12, "fn": auto_docs, "action": {"label": "Save to Obsidian", "do": save_week_note}},
     {"id": "pixel", "name": "Pixel", "role": "Designer", "job": "Finds bottles with no picture", "every": 24, "fn": pixel, "action": {"label": "Find the missing pictures", "do": find_pictures}},
-    {"id": "warden", "name": "Warden", "role": "Engineer", "job": "Checks backups and disk space", "every": 3, "fn": warden},
+    {"id": "warden", "name": "Warden", "role": "Engineer", "job": "Watches backups and storage", "every": 3, "fn": warden},
     {"id": "sentinel", "name": "Sentinel", "role": "Security", "job": "Keeps ASFA private", "every": 6, "fn": sentinel},
     {"id": "incident-responder", "name": "Incident", "role": "First aid", "job": "Reads the error log", "every": 1, "fn": incident},
     {"id": "axiom", "name": "Axiom", "role": "Reviewer", "job": "Follows the code on GitHub", "every": 24, "fn": axiom},
