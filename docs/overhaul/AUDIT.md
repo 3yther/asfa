@@ -84,7 +84,7 @@ Every finding above is fixed, except as noted here.
 ### Not resolved
 
 - **Pillow** has one published hole (CVE-2026-137940) with no fixed version yet. ASFA only opens pictures you add yourself. The Pyro agent will say when an update is out.
-- **The microphone in Ronin** compiles without warnings, and your Mac has the on-device recogniser. Nobody has spoken to it yet: that needs Ronin rebuilt and you to press Allow.
+- **The microphone in Ronin** compiles without warnings, and your Mac has the on-device recogniser. It is installed, but nobody has spoken to it yet: macOS asks for permission the first time.
 - **The personal line in A29** is gone from the code but stays in the public history. Removing it there means rewriting history, which this work was not allowed to do.
 - **Telegram** needs a new bot token.
 - **A26, in part:** SQLite now waits for locks and syncs safely, but foreign keys are still not enforced there. Turning that on could make old rows undeletable. Your Mac uses Postgres, which does enforce them.

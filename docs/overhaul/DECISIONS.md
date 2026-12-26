@@ -20,7 +20,7 @@ Choices made without stopping to ask, and where the brief and the repository dis
 - **Apple Watch sync is untouched.** It comes last, so its endpoint and keys stay as they are.
 - **Mac notifications and the Obsidian daily note are off** until you switch them on in System. Neither should start by surprise.
 - **`app.py` is not split into packages.** It would touch every test for no change you'd notice. Removing dead code does most of the good.
-- **Nothing was put on the Mac.** This work is on the branch only, so the version you use is unchanged until you say so.
+- **Nothing was put on the Mac** until Amir said to. It was installed later on 26 December.
 - **Reminders live on the Day page.** Command shows how many are waiting and links there, so the first screen stays calm.
 - **A reminder missed by more than 20 minutes is dropped.** "Go to bed" at breakfast helps nobody. Backups, clean-ups and scans do run late.
 - **The four evening switches became one message at 18:30**, with a part for each switch, rather than four.
@@ -31,4 +31,4 @@ Choices made without stopping to ask, and where the brief and the repository dis
 - **The portfolio was corrected where it described ASFA** (it said password-gated, with trading and an AI layer). Your experience, education and wording are otherwise as they were.
 - **Interactive pages keep a strict script policy** with a one-time code per page. Pictures may still come from the web, because the bottle search shows results before you pick one.
 - **Rows for old features stay forever** unless you ask. The September split, interviews, sign-in sessions and old agents are still in the database.
-- **Ronin's `overhaul` branch has the microphone too.** Your installed Ronin was not rebuilt.
+- **Ronin's `overhaul` branch has the microphone too.** Both were installed on the Mac on 26 December, after a backup and a rehearsal on a copy of the data.
