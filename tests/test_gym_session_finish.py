@@ -22,7 +22,7 @@ Three defects behind it, each covered here:
 import os
 import sys
 import tempfile
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 _TMP_DB = os.path.join(tempfile.mkdtemp(prefix="asfa_finish_test_"), "test.db")
 os.environ["ASFA_DB_PATH"] = _TMP_DB

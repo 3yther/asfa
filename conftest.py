@@ -66,6 +66,7 @@ _INIT_STEPS = (
     db.init_fragrance_data,
     db.init_scout_pipeline,
     db.init_apprenticeships,
+    db.make_tables,
 )
 
 

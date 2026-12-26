@@ -68,7 +68,7 @@ body:not(.hive,.control){background:none!important}
 .stats-grid .stat-value{font-size:clamp(48px,4.6vw,76px)!important;line-height:1!important}.exp-cards{gap:0 34px!important}.exp-cards .stat-value{font-size:38px!important;line-height:1.1!important}
 .stat-card .stat-label{font-size:16px!important;color:var(--soft)}.stat-card .stat-sub{font-size:15px!important;color:#8fa1ab!important}
 :is(.gym-screen,.nutrition-screen,.frag-screen,.agents-screen) :is(.card,.sci-fi-panel):not(.stat-card,.frag-detail){padding-left:0!important;padding-right:0!important}
-.rest-day-prompt{padding-top:12px!important}.plan-link{color:var(--ice);font-size:17px;text-underline-offset:5px;text-decoration-color:rgba(143,220,240,.4)}.gym-settings-btn{background:none!important;border:0!important;color:var(--soft)!important}
+.rest-day-prompt{padding-top:12px!important}.plan-link{color:var(--ice);font-size:17px;text-underline-offset:5px;text-decoration-color:rgba(143,220,240,.4)}
 .muted-sub{font-family:Inter,system-ui,sans-serif!important;font-size:15px!important}
 
 /* Fuel */

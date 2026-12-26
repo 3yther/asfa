@@ -3,7 +3,6 @@ from datetime import date, timedelta
 
 import pytest
 
-import app as A
 import database as db
 from services import crew, morning
 

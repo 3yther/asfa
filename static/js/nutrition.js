@@ -330,7 +330,7 @@ function nhRenderScore(s) {
   const grade = document.getElementById("nh-grade");
   const sub = document.getElementById("nh-score-sub");
   const streak = document.getElementById("nh-streak");
-  if (grade) { grade.textContent = s.grade || "–"; grade.dataset.grade = s.logged ? (s.grade || "") : ""; }
+  if (grade) { grade.textContent = (s.logged && s.grade) || "–"; grade.dataset.grade = s.logged ? (s.grade || "") : ""; }
   if (sub) {
     if (!s.logged) sub.textContent = "No meals logged yet.";
     else if (!s.misses || !s.misses.length) sub.textContent = `${s.hits}/4 goals met — nailed it.`;
@@ -1233,6 +1233,11 @@ async function nhSaveGoals() {
     if (btn) btn.disabled = false;
   }
 }
+
+document.addEventListener("keydown", (e) => {
+  const top = e.key === "Escape" && [...document.querySelectorAll(".nh-modal-overlay.open")].pop();
+  if (top) { nhModal(top.id, false); e.preventDefault(); }
+});
 
 function nhModal(id, open) {
   const el = document.getElementById(id);

@@ -193,7 +193,7 @@ def main():
         test_1_map_exercise, test_2_sync_inserts, test_3_idempotent_resync,
         test_4_difficulty_preserved, test_5_filter_category, test_6_filter_equipment,
         test_7_filter_home_only, test_8_filter_combined, test_9_search_partial,
-        test_10_pagination, test_11_facets, test_12_skips_bad_records,
+        test_10_pagination, test_12_skips_bad_records,
         test_13_get_or_create_gym_bridge, test_14_routes, test_15_existing_gym_unaffected,
     ]
     print("Exercise Library tests:")

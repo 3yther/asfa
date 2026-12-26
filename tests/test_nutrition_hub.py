@@ -17,7 +17,6 @@ os.environ.setdefault("SECRET_KEY", "test-secret")
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import database as db          # noqa: E402
 import app as app_module       # noqa: E402
 
 

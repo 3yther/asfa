@@ -73,7 +73,7 @@ def main():
                          f"https://example.com/role/{i}", "An invented role for screenshots.", "gov_uk", day(i), day(i))
         with db.get_db() as c:
             ph = "%s" if db.USE_POSTGRES else "?"
-            c.cursor().execute(f"UPDATE scout_jobs SET listing_type={ph}, closing_date={ph}, level={ph} WHERE url={ph}", ("apprenticeship", close, 6, f"https://example.com/role/{i}"))
+            c.cursor().execute(f"UPDATE scout_jobs SET listing_type={ph}, closing_date={ph}, level={ph}, external_ref={ph} WHERE url={ph}", ("apprenticeship", close, 6, f"VAC90000{i}", f"https://example.com/role/{i}"))
     for i, st in enumerate(["interested", "applied", "online_assessment", "rejected"]):
         db.add_scout_pipeline_job(f"Technology Apprentice {i + 1}", FIRMS[-i - 1], stage=st, location="London")
     db.add_scout_application("Castlegate Bank", "Technology Apprentice", "London", "website", day(30))

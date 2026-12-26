@@ -294,6 +294,7 @@ db.init_workout_plan()
 db.init_fragrance_data()
 db.init_scout_pipeline()
 db.init_apprenticeships()
+db.make_tables()
 import models as orm_models  # noqa: E402
 
 orm_models.init_app(app)
@@ -638,9 +639,6 @@ def api_export_data():
                  f'attachment; filename="asfa-export-{stamp}.json"'})
 
 
-# ── Habits ─────────────────────────────────────────────────────────────────────
-
-
 # ── Sleep tracking (Tier 6) ─────────────────────────────────────────────────────
 # Auth-gated by the global _require_login before_request (these endpoints are NOT
 # in _PUBLIC_ENDPOINTS); POSTs also carry the CSRF token via the patched fetch.
@@ -665,13 +663,9 @@ def _readiness_status(readiness):
 def api_sleep_log():
     data = _body()
 
-    date_str = (data.get("date") or "").strip()
+    date_str = (data.get("date") or "").strip() or db.get_current_time().strftime("%Y-%m-%d")
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_str):
         return jsonify({"error": "date must be YYYY-MM-DD"}), 400
-    try:
-        datetime.strptime(date_str, "%Y-%m-%d")
-    except ValueError:
-        return jsonify({"error": "date must be a real calendar date"}), 400
 
     try:
         duration = float(data.get("duration"))
@@ -1186,11 +1180,6 @@ def api_nutrition_score():
     return jsonify(s)
 
 
-# ── Training split (Sept 1-15 cut) ───────────────────────────────────────────
-# Nutrition split targets, weight trend, 14-day countdown + checklist, bench
-# progression, and the weekly review. All auth-gated by before_request.
-
-
 @app.route("/api/nutrition/favorites")
 def api_nutrition_favorites():
     try:
@@ -1333,13 +1322,9 @@ _FINANCE_SOURCES = ("manual", "import")
 def api_finance_log():
     data = _body()
 
-    date_str = (data.get("date") or "").strip()
+    date_str = (data.get("date") or "").strip() or db.get_current_time().strftime("%Y-%m-%d")
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_str):
         return jsonify({"error": "date must be YYYY-MM-DD"}), 400
-    try:
-        datetime.strptime(date_str, "%Y-%m-%d")
-    except ValueError:
-        return jsonify({"error": "date must be a real calendar date"}), 400
 
     amount = data.get("amount")
     if isinstance(amount, bool):
@@ -2417,12 +2402,6 @@ def api_fragrance_pictures(fragrance_id):
         return jsonify({"error": str(e)}), 502
 
 
-# ── Money ──────────────────────────────────────────────────────────────────────
-
-
-# ── ASFA: water / hydration intake ────────────────────────────────────────────
-
-
 # ── Obsidian sync (local markdown daily logs) ──────────────────────────────────
 
 
@@ -3117,11 +3096,6 @@ def api_scout_application_update(app_id):
 def api_scout_application_delete(app_id):
     db.delete_scout_application(app_id)
     return jsonify({"ok": True})
-
-
-# ── Agent data layer: memory / audit / error budgets (Phase 3) ────────────────
-# All auth-required (not in _PUBLIC_ENDPOINTS). Read endpoints for the three-tier
-# memory, audit trail, and error budgets, plus episodic logging + budget init.
 
 
 # ── Phase 5: control surfaces — skill registry + plan decomposition ────────────

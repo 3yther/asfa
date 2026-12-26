@@ -119,8 +119,6 @@ def test_quiet_hours_disabled():
 
 
 def test_alert_enabled_respects_toggle_and_quiet_hours():
-    from datetime import datetime
-    import database
     db.update_notification_prefs(alert_water_intake=True, quiet_hours_enabled=True,
                                  quiet_hours_start="22:00", quiet_hours_end="08:00")
     # Toggle off → disabled regardless of time

@@ -863,18 +863,6 @@ def delete_transaction(entry_id: int) -> bool:
         return (cur.rowcount or 0) > 0
 
 
-# ── CSP violation reports ───────────────────────────────────────────────────────
-# Sink for Content-Security-Policy-Report-Only violations (Tier 4 Part 4). The
-# policy is still observe-only; these rows accumulate real violation data so a
-# flip to enforcement can be made against evidence rather than blind.
-
-
-# ── Memory helpers ─────────────────────────────────────────────────────────────
-
-
-# ── Conversation helpers ───────────────────────────────────────────────────────
-
-
 # ── Reflection helpers ─────────────────────────────────────────────────────────
 
 def save_reflection(date, score, content):
@@ -892,9 +880,6 @@ def get_reflections(limit: int = 7):
         ph = "%s" if USE_POSTGRES else "?"
         cur.execute(f"SELECT * FROM reflections ORDER BY date DESC LIMIT {ph}", (limit,))
         return [dict(r) for r in cur.fetchall()]
-
-
-# ── Daily score helpers ────────────────────────────────────────────────────────
 
 
 # ── Goal helpers ───────────────────────────────────────────────────────────────
@@ -925,9 +910,6 @@ def update_goal_progress(goal_id, progress):
         cur = conn.cursor()
         ph = "%s" if USE_POSTGRES else "?"
         cur.execute(f"UPDATE goals SET progress = {ph} WHERE id = {ph}", (progress, goal_id))
-
-
-# ── Voice notes ────────────────────────────────────────────────────────────────
 
 
 # ── Supplements ────────────────────────────────────────────────────────────────
@@ -2267,9 +2249,6 @@ def get_nutrition_insights(end_date=None) -> list:
                 ab_days += 1
         out.append(f"Grade A/B on {ab_days}/{logged_days} logged days.")
     return out[:4]
-
-
-# ── Briefing cache ─────────────────────────────────────────────────────────────
 
 
 # ── Notifications ──────────────────────────────────────────────────────────────
@@ -6566,15 +6545,6 @@ def update_progression_target(exercise_name: str, target_weight=None,
         return cur.rowcount > 0
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# AUTH FAILURES — persistent login brute-force tracking
-# ═══════════════════════════════════════════════════════════════════════════════
-# DB-backed (not in-memory) so lockout state survives Railway restarts.
-# Timestamps are stored as ISO-8601 UTC TEXT ("YYYY-MM-DD HH:MM:SS.ffffff"),
-# which compares correctly as a string on both SQLite and Postgres. Rows older
-# than the window are pruned opportunistically on each write.
-
-
 # ── Read-only API keys ─────────────────────────────────────────────────────────
 # High-entropy random tokens that let external read-only clients (the MCP
 # server) reach a curated set of GET endpoints without the session passphrase.
@@ -6668,17 +6638,6 @@ def revoke_api_key(key_id: int) -> bool:
             f"WHERE id = {ph} AND revoked_at IS NULL",
             (now, key_id))
         return cur.rowcount > 0
-
-
-# ── Magic-link sign-in tokens ───────────────────────────────────────────────────
-# Passwordless login: a one-time link emailed on request. Same hash-only pattern
-# as api_keys above — only the SHA-256 of the token is stored, so a DB leak alone
-# can't be used to log in. Single-use (used_at) and short-lived (expires_at);
-# expired/used rows are pruned opportunistically on each create, same as
-# auth_failures. Which email is even allowed to request one is an app.py concern
-# (this layer just stores/validates tokens, it doesn't gate by address).
-
-_MAGIC_LINK_READY = False
 
 
 # ── Notification & alert preferences ───────────────────────────────────────────
@@ -6875,17 +6834,6 @@ def alert_enabled(alert_key: str, user_id: int = DEFAULT_USER_ID) -> bool:
     if not prefs.get(alert_key):
         return False
     return not is_within_quiet_hours(prefs, user_id=user_id)
-
-
-# ── Active login sessions (remote logout) ──────────────────────────────────────
-# Flask's session cookie is client-side and signed, so there is no server-side
-# session store to revoke. This table gives us one: each login mints a random
-# session_token, stores it in the cookie (session["sid"]) AND as a row here, and
-# every request revalidates the token against this table. Deleting a row makes
-# the matching cookie stop authenticating on its next request — i.e. remote
-# logout. Created lazily + idempotently; works on SQLite + Postgres.
-
-_USER_SESSIONS_READY = False
 
 
 # ── Full data export (gym / nutrition / steps / sleep / cardio / weight) ───────
@@ -8219,12 +8167,6 @@ def get_gym_photos() -> list:
         return [dict(r) for r in cur.fetchall()]
 
 
-# ── Weekly-digest summaries (Tier 3 Part 5) ──────────────────────────────────
-# Per-module one-week rollups for the Telegram digest. All ranges are half-open
-# [start, end_excl) on ISO date strings so a timestamp column (e.g. scout's
-# date_stage_changed) on the last day isn't excluded by a string `<=` compare.
-
-
 # ── FragDB reference lookup (Tier 3 Part 6) ──────────────────────────────────
 # A large read-only reference table (~59k Parfumo rows) for name autocomplete +
 # notes/accords prefill when adding a fragrance. Populated by
@@ -9029,13 +8971,6 @@ def export_all_csvs():
     return out
 
 
-# ── Interview Assistant helpers ─────────────────────────────────────────────────
-# Back the /interview page (merged from the former standalone interview_assistant
-# app). Tables interview_sessions / interview_qa are created in init_db(). SQLite
-# locally, Postgres on Railway — hence the ph placeholder + RETURNING/lastrowid
-# split used elsewhere in this module.
-
-
 # ═════════════════════════════════════════════════════════════════════════════
 # TRAINING SPLIT  —  Sept 1-15 upper/lower cut tracking
 # ─────────────────────────────────────────────────────────────────────────────
@@ -9052,21 +8987,11 @@ _BENCH_PROGRESSION_READY = False
 _SPLIT_CHECKLIST_READY = False
 
 
-# ── Date / phase helpers ─────────────────────────────────────────────────────
+# ── Start ──────────────────────────────────────────────────────────────────────
 
-
-# ── Feature 1: nutrition split targets ───────────────────────────────────────
-
-
-# ── Feature 2: weight split trend ────────────────────────────────────────────
-
-
-# ── Feature 3: countdown + daily checklist ───────────────────────────────────
-
-
-# ── Feature 4: bench progression ─────────────────────────────────────────────
-
-
-# ── Feature 5: weekly split review (used by service + scheduler) ──────────────
-
-
+def make_tables():
+    """Create every table and column now, one at a time. Each helper still does this on first use, for scripts; but a new
+    database opened by a page that asks for five things at once would have five requests creating the same table."""
+    for name, fn in sorted(globals().items()):
+        if name.startswith("_ensure_") and callable(fn):
+            fn()

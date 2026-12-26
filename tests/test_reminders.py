@@ -1,6 +1,5 @@
 """Jobs that survive sleep, reminders that reach you once, and the note in your vault."""
 import os
-from datetime import datetime, timedelta
 
 import pytest
 

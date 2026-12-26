@@ -304,8 +304,7 @@ def test_13_insights_thresholds():
 
 
 def main():
-    tests = [test_1_template_roundtrip, test_2_template_snapshot_is_a_copy,
-             test_3_template_delete, test_4_template_validation,
+    tests = [test_1_template_roundtrip, test_2_template_snapshot_is_a_copy, test_4_template_validation,
              test_5_trends_zero_fill, test_6_trends_30_same_path,
              test_7_score_grades, test_8_score_boundary, test_9_streak,
              test_10_streak_breaks_on_bad_day, test_11_favorites_average_macros,

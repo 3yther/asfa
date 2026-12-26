@@ -167,3 +167,19 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+import app as app_module  # noqa: E402
+
+
+def test_spending_without_a_date_goes_on_today():
+    c = app_module.app.test_client()
+    with c.session_transaction() as s:
+        s["csrf_token"] = "tok"
+    h = {"X-CSRF-Token": "tok"}
+    row = c.post("/api/finance/log", json={"amount": 4.5, "category": "food", "merchant": "Cafe"}, headers=h)
+    assert row.status_code == 200, row.text
+    mine = [r for r in c.get("/api/finance/recent").json if r["merchant"] == "Cafe"]
+    assert mine and str(mine[0]["date"])[:10] == db.today_str()
+    assert c.delete(f"/api/finance/{mine[0]['id']}", headers=h).status_code == 200
+    assert c.delete(f"/api/finance/{mine[0]['id']}", headers=h).status_code == 404

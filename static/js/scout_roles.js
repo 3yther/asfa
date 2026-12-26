@@ -288,7 +288,7 @@
       '<span class="sr-tile" aria-hidden="true">' + esc(card.monogram) + "</span>" +
       '<div class="sr-card-main">' +
         badges(card) +
-        '<h3 class="sr-card-title"><a href="#" data-open="' + esc(card.ref) +
+        '<h3 class="sr-card-title"><a ' + (card.ref ? 'href="#" data-open="' + esc(card.ref) : 'target="_blank" rel="noopener noreferrer" href="' + esc(card.url)) +
           '">' + esc(card.title) + "</a></h3>" +
         '<p class="sr-card-employer">' + esc(card.employer) + "</p>" +
         (card.needs_review && card.review_standard
@@ -298,8 +298,8 @@
           : "") +
         '<p class="sr-card-meta">' + meta.join(" &middot; ") + "</p>" +
         '<div class="sr-card-actions">' +
-          '<button type="button" class="sr-btn" data-open="' + esc(card.ref) +
-            '">View</button>' + stageSelect(card) +
+          (card.ref ? '<button type="button" class="sr-btn" data-open="' +
+            esc(card.ref) + '">View</button>' + stageSelect(card) : "") +
         "</div>" +
       "</div></article>";
   }

@@ -11,7 +11,7 @@ Uses an ISOLATED temp SQLite DB (ASFA_DB_PATH) so nothing touches asfa.db.
 import os
 import sys
 import tempfile
-from datetime import date, timedelta
+from datetime import date
 
 _TMP_DB = os.path.join(tempfile.mkdtemp(prefix="asfa_plan_test_"), "test.db")
 os.environ["ASFA_DB_PATH"] = _TMP_DB
@@ -421,7 +421,7 @@ def test_19b_no_personal_data_is_committed_to_source():
     import inspect
     import re
     src = inspect.getsource(db)
-    plan_src = src[src.index("WORKOUT PLAN —"):src.index("AUTH FAILURES")]
+    plan_src = src[src.index("WORKOUT PLAN —"):src.index("── Read-only API keys")]
 
     # A bare NN.N / NN.NN literal in the plan seed is bodyweight/lift-shaped.
     stray = [m for m in re.findall(r"(?<![\w.])\d{2,3}\.\d{1,2}(?![\w.])", plan_src)]

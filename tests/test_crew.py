@@ -1,7 +1,6 @@
 """The agents' real jobs, and the bottle-picture search."""
 import os
 import sys
-import tempfile
 import time
 from datetime import timedelta
 from io import BytesIO

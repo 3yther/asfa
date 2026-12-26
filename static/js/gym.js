@@ -69,7 +69,6 @@ const SLUG_TO_MUSCLE = {};
 Object.entries(MUSCLE_TO_SLUGS).forEach(([g, slugs]) => slugs.forEach(s => SLUG_TO_MUSCLE[s] = g));
 
 const LS_TARGETS  = "gym_routine_targets";      // { routineId: minutes }
-const LS_AI       = "gym_ai_trainer_enabled";   // "1" | "0" (default off)
 const LS_DELOAD   = "gym_deload_dismissed";     // ISO-week key of last dismissal
 const CARDIO_DEFAULT_MIN = 30;
 
@@ -87,7 +86,6 @@ function isoWeekKey(d) {
 }
 function loadTargets() { try { return JSON.parse(localStorage.getItem(LS_TARGETS) || "{}"); } catch (e) { return {}; } }
 function saveTarget(rid, mins) { const t = loadTargets(); t[rid] = mins; localStorage.setItem(LS_TARGETS, JSON.stringify(t)); }
-function aiEnabled() { return localStorage.getItem(LS_AI) === "1"; }
 const CYAN = "#00d9ff", GOLD = "#ffd700", VIOLET = "#7f77dd";
 // 6-day split, calendar week Mon–Sun: Mon Push (heavy bench), Tue Pull, Wed Bike
 // + Core, Thu Push (volume bench), Fri Pull (same as Tuesday), Sat + Sun rest.
@@ -511,7 +509,7 @@ function renderExpenditure(exp) {
   }
 
   const burn = exp.daily_burn;
-  const pace = PACE_LABEL[exp.pace_status] || PACE_LABEL.plateau;
+  const pace = exp.pace_kg_week == null ? { text: "—", cls: "" } : PACE_LABEL[exp.pace_status] || PACE_LABEL.plateau;
   // pace_kg_week is signed (negative = losing); show it as a rate with direction.
   const paceKg = exp.pace_kg_week;
   const paceSub = paceKg == null ? "not enough weigh-ins"
@@ -641,7 +639,6 @@ function attachBodygraphTooltips(holders, rankMap, best) {
 /* ══ 4. WORKOUT ENGINE ════════════════════════════════════════════════════ */
 const LS_KEY = "gym_active_session";
 let S = null;          // active session state object
-let CURRENT_EX_ID = null;   // last exercise interacted with (AI-trainer context)
 
 function saveLS() { if (S) localStorage.setItem(LS_KEY, JSON.stringify(S)); else localStorage.removeItem(LS_KEY); }
 function clearSession() { S = null; localStorage.removeItem(LS_KEY); stopRestTimer(); stopSessionTimer(); }
@@ -1492,7 +1489,6 @@ async function completeSet(ex, idx, row, card) {
     const rv = rpeEl ? parseInt(rpeEl.value, 10) : NaN;
     rpe = (!isNaN(rv) && rv >= 6 && rv <= 10) ? rv : null;
   }
-  CURRENT_EX_ID = ex.exerciseId;
   try {
     const res = await apiPost(`${API}/sets`, { session_id: S.id, exercise_id: ex.exerciseId,
       set_number: setNumber, set_type: type, weight_kg: weight, reps, notes, rpe,
@@ -2199,6 +2195,12 @@ function closeModal(id) { const m = $("#" + id); m.hidden = true; if (id === "vi
 $$("[data-close-modal]").forEach(b => b.addEventListener("click", () => closeModal(b.dataset.closeModal)));
 $$(".modal-overlay").forEach(ov => ov.addEventListener("click", (e) => { if (e.target === ov) closeModal(ov.id); }));
 
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  const top = $$(".modal-overlay").filter((m) => !m.hidden).pop();
+  if (top) { closeModal(top.id); e.preventDefault(); }
+});
+
 /* ══ 8. ADD-EXERCISE PICKER (session-only) ═════════════════════════════════ */
 let addexFilter = "All", addexQuery = "";
 function openAddExercise() {
@@ -2237,92 +2239,6 @@ function renderAddexList() {
   const btn = $("#add-exercise-btn");
   if (btn) btn.addEventListener("click", openAddExercise);
 })();
-
-/* ══ 9. AI TRAINER + SETTINGS ══════════════════════════════════════════════ */
-function applyAiVisibility() {
-  const panel = $("#trainer-panel");
-  if (!panel) return;
-  panel.hidden = !aiEnabled();
-}
-function buildTrainerContext(message) {
-  const ctx = { profile: "17yo, ~6 months training, 79kg, goal = body recomposition" };
-  if (S) ctx.routine = S.routineName;
-  const ml = (message || "").toLowerCase();
-  // Prefer an exercise explicitly named in the question, else the current one.
-  let ex = EXERCISES.find(e => ml.includes(e.name.toLowerCase()));
-  if (!ex && CURRENT_EX_ID) ex = EX_BY_ID[CURRENT_EX_ID];
-  if (!ex && S && S.exercises.length) ex = EX_BY_ID[S.exercises[0].exerciseId];
-  if (ex) {
-    ctx.exercise = ex.name + (ex.muscle_group ? ` (${ex.muscle_group})` : "");
-    const pr = PR_BY_EX[ex.id];
-    if (pr) ctx.pr = `${fmtKg(pr.weight_kg)}kg × ${pr.reps} (est 1RM ${fmtKg(pr.one_rep_max)}kg)`;
-  }
-  return ctx;
-}
-function trainerAppend(role, text) {
-  const log = $("#trainer-log");
-  const msg = el("div", "trainer-msg " + role, role === "you" ? esc(text) : esc(text));
-  log.appendChild(msg);
-  log.scrollTop = log.scrollHeight;
-  return msg;
-}
-async function submitTrainer(e) {
-  e.preventDefault();
-  if (!aiEnabled()) return;   // never call the API when disabled
-  const input = $("#trainer-input");
-  const message = input.value.trim();
-  if (!message) return;
-  input.value = "";
-  trainerAppend("you", message);
-  const thinking = trainerAppend("coach", "…");
-  try {
-    // Raw fetch (not apiPost) so we can read the 429 cooldown body. The global
-    // _csrf patch still adds the CSRF header to this fetch.
-    const r = await fetch(`${API}/trainer`, {
-      method: "POST", credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, context: buildTrainerContext(message) }),
-    });
-    const data = await r.json().catch(() => ({}));
-    if (r.status === 429 && data.cooling_down) {
-      thinking.remove();
-      toast(`Trainer is cooling down . Try again in ${data.retry_in}s`);
-    } else if (!r.ok) {
-      thinking.textContent = "Trainer unavailable right now.";
-    } else {
-      thinking.textContent = data.reply || "No reply.";
-    }
-  } catch (err) {
-    thinking.textContent = "Trainer unavailable right now.";
-  }
-  $("#trainer-log").scrollTop = $("#trainer-log").scrollHeight;
-}
-function initSettings() {
-  const chk = $("#setting-ai-trainer");
-  if (chk) {
-    chk.checked = aiEnabled();
-    chk.addEventListener("change", () => {
-      localStorage.setItem(LS_AI, chk.checked ? "1" : "0");
-      applyAiVisibility();
-      toast(chk.checked ? "AI Trainer on" : "AI Trainer off");
-    });
-  }
-  const openBtn = $("#gym-settings-btn");
-  if (openBtn) openBtn.addEventListener("click", () => { if (chk) chk.checked = aiEnabled(); openModal("settings-modal"); });
-}
-function initTrainer() {
-  applyAiVisibility();
-  const form = $("#trainer-form");
-  if (form) form.addEventListener("submit", submitTrainer);
-  const collapse = $("#trainer-collapse"), head = $("#trainer-head");
-  const toggleCollapse = () => {
-    const panel = $("#trainer-panel");
-    panel.classList.toggle("collapsed");
-    if (collapse) collapse.textContent = panel.classList.contains("collapsed") ? "▴" : "▾";
-  };
-  if (collapse) collapse.addEventListener("click", (e) => { e.stopPropagation(); toggleCollapse(); });
-  if (head) head.addEventListener("click", toggleCollapse);
-}
 
 /* ── Loaders registry ── */
 /* ══ CARDIO — standalone tracking, never counts as a gym day ═══════════════
@@ -2790,8 +2706,6 @@ async function boot() {
     EX_BY_ID = {}; EXERCISES.forEach(ex => EX_BY_ID[ex.id] = ex);
     await loadPRs();
   } catch (e) { console.error("boot failed", e); toast("Could not load gym data — reload the page"); }
-  initSettings();
-  initTrainer();
   initExport();
   initSteps();
   initDiscover();

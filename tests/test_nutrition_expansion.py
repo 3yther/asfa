@@ -402,11 +402,9 @@ def main():
     tests = [
         test_1_food_source_persists, test_2_food_source_optional,
         test_3_parse_branded_food_prefixes_brand, test_4_whole_food_source_unchanged,
-        test_5_search_falls_back_to_branded, test_6_search_prefers_whole_food,
-        test_7_add_restaurant_and_item, test_8_search_restaurant_items,
+        test_5_search_falls_back_to_branded, test_6_search_prefers_whole_food, test_8_search_restaurant_items,
         test_9_search_route_merges_restaurant_first, test_10_search_route_short_query,
-        test_11_favorite_after_repeat_logs, test_12_log_favorite_path_form,
-        test_13_add_manual_favorite, test_14_add_manual_favorite_validation,
+        test_11_favorite_after_repeat_logs,
         test_15_meal_prep_create_totals, test_16_meal_prep_kcal_atwater_fallback,
         test_17_meal_prep_create_validation, test_18_meal_prep_list_active_only,
         test_19_meal_prep_log_usage_adds_meal, test_20_meal_prep_multiple_usages,
