@@ -101,3 +101,29 @@ def test_scout_never_hands_postgres_a_bool_for_an_integer_column():
     src = inspect.getsource(apprenticeships)
     line = next(l for l in src.splitlines() if "row.needs_review =" in l)
     assert "int(" in line
+
+
+@pytest.mark.parametrize("said,typed", [
+    ("five hundred mils of water", "500 ml of water"),
+    ("a thousand millilitres", "1000 ml"),
+    ("I drank half a litre of water", "drank 0.5 litre of water"),
+    ("eight thousand two hundred and fifty steps", "8250 steps"),
+    ("weight seventy seven point two kilos", "weight 77.2 kg"),
+    ("barbell bench sixty kilos three sets of eight", "barbell bench 60 kg 3x8"),
+    ("barbell bench 62.5 kilograms 5 sets of 5", "barbell bench 62.5 kg 5x5"),
+    ("I slept seven and a half hours four out of five", "slept 7.5h 4/5"),
+    ("slept for 8 hours, 5 out of 5", "slept for 8h 5/5"),
+])
+def test_what_you_say_is_logged_like_what_you_type(said, typed):
+    assert q.spoken(said.lower()) == typed
+    assert any(p.match(typed) for p, _ in q.RULES), typed
+
+
+@pytest.mark.parametrize("typed", ["500ml water", "0.5l water", "slept 7.5h 4/5", "barbell bench 60kg 3x8", "weight 77.2", "open gym", "steps 8,000"])
+def test_typed_text_is_not_changed(typed):
+    assert q.spoken(typed) == typed
+
+
+@pytest.mark.parametrize("said", ["", "one", "the and of", "hundred hundred thousand", "point point", "a", "six seven eight nine ten"])
+def test_odd_speech_never_crashes(said):
+    assert "message" in q.run(said)

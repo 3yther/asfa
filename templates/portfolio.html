@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#000408">
-<title>Amir Salah // Portfolio</title>
+<title>Amir Salah, portfolio</title>
 <meta name="description" content="Amir Salah — aspiring cloud security engineer and full-stack builder. T Level student at Leigh UTC Dartford.">
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -16,159 +16,58 @@
 {% include "nav.html" with context %}
 
 <main class="pf-screen">
-
-  <!-- ── Hero ──────────────────────────────────────────────────────────── -->
-  <header class="pf-hero">
-    <p class="pf-eyebrow">Portfolio // Operator</p>
-    <h1 class="pf-name">AMIR SALAH</h1>
-    <p class="pf-headline">Aspiring Cloud Security Engineer &nbsp;|&nbsp; Full-Stack Builder</p>
-
+  <header>
+    <h1 class="pf-name">Amir Salah</h1>
+    <p class="pf-headline">Aspiring cloud security engineer and full-stack builder</p>
     <div class="pf-contact">
-      {% if phone %}
-      <a class="pf-chip" href="tel:{{ phone | replace(' ', '') }}"><span class="ic">☏</span>{{ phone }}</a>
-      {% endif %}
-      {% if email %}
-      <a class="pf-chip" href="mailto:{{ email }}"><span class="ic">✉</span>{{ email }}</a>
-      {% endif %}
-      {% if linkedin %}
-      <a class="pf-chip" href="{{ linkedin }}" target="_blank" rel="noopener noreferrer"><span class="ic">in</span>LinkedIn</a>
-      {% endif %}
+      {%- if phone %}<a class="pf-chip" href="tel:{{ phone | replace(' ', '') }}">{{ phone }}</a>{% endif %}
+      {%- if email %}<a class="pf-chip" href="mailto:{{ email }}">{{ email }}</a>{% endif %}
+      {%- if linkedin %}<a class="pf-chip" href="{{ linkedin }}" target="_blank" rel="noopener noreferrer">LinkedIn</a>{% endif -%}
     </div>
-
-    <div class="pf-actions">
-      {% if cv_available %}
-        <a class="pf-btn primary" href="{{ url_for('cv_download') }}">↓ Download CV</a>
-      {% else %}
-        {# static/cv/Amir_Salah_CV.pdf is gitignored — the button appears once
-           the PDF is dropped in (see /cv in app.py). #}
-        <span class="pf-btn disabled" title="Add static/cv/Amir_Salah_CV.pdf to enable">CV PDF — not uploaded</span>
-      {% endif %}
-    </div>
+    {# The CV is kept out of git, so the button appears once static/cv/Amir_Salah_CV.pdf exists. #}
+    {% if cv_available %}<div class="pf-actions"><a class="pf-btn" href="{{ url_for('cv_download') }}">Download CV</a></div>{% endif %}
   </header>
 
-  <!-- ── About ─────────────────────────────────────────────────────────── -->
   <section class="pf-section">
-    <h2 class="pf-section-title">About</h2>
-    <p class="pf-about">
-      Dedicated T Level student at Leigh UTC Dartford with a passion for cloud
-      security engineering. I'm a hands-on, iterative builder who learns by
-      deploying real-world projects — ranging from personal operating systems to
-      automated trading systems. Seeking a degree apprenticeship where I can
-      combine technical rigor with creative problem-solving.
-    </p>
+    <h2>About</h2>
+    <p class="pf-about">Dedicated T Level student at Leigh UTC Dartford with a passion for cloud security engineering. I’m a hands-on, iterative builder who learns by deploying real-world projects, ranging from personal operating systems to automated trading systems. Seeking a degree apprenticeship where I can combine technical rigor with creative problem-solving.</p>
   </section>
 
-  <!-- ── Experience ────────────────────────────────────────────────────── -->
   <section class="pf-section">
-    <h2 class="pf-section-title">Experience</h2>
-    <ul class="pf-timeline">
-      <li>
-        <p class="pf-role">Security Engineer Intern</p>
-        <p class="pf-where">Worldpay &nbsp;·&nbsp; April 2026</p>
-      </li>
-      <li>
-        <p class="pf-role">Sales Associate</p>
-        <p class="pf-where">TK Maxx &nbsp;·&nbsp; Oct 2025 – Feb 2026</p>
-      </li>
-      <li>
-        <p class="pf-role">IT Support</p>
-        <p class="pf-where">Financial Times &nbsp;·&nbsp; June 2024</p>
-      </li>
+    <h2>Experience</h2>
+    <ul class="pf-list">
+      <li>Security Engineer Intern, Worldpay <span>April 2026</span></li>
+      <li>Sales Associate, TK Maxx <span>October 2025 to February 2026</span></li>
+      <li>IT Support, Financial Times <span>June 2024</span></li>
     </ul>
   </section>
 
-  <!-- ── Skills ────────────────────────────────────────────────────────── -->
   <section class="pf-section">
-    <h2 class="pf-section-title">Skills</h2>
-    <div class="pf-skills">
-      <div class="pf-skillgroup">
-        <h3>Cloud &amp; Security</h3>
-        <div class="pf-tags">
-          <span class="pf-tag">AWS — Cloud Practitioner certified</span>
-          <span class="pf-tag">Authentication</span>
-          <span class="pf-tag">SQL injection prevention</span>
-        </div>
-      </div>
-      <div class="pf-skillgroup">
-        <h3>AI &amp; Automation</h3>
-        <div class="pf-tags">
-          <span class="pf-tag">AI agents</span>
-          <span class="pf-tag">Claude API</span>
-          <span class="pf-tag">Task automation</span>
-        </div>
-      </div>
-      <div class="pf-skillgroup">
-        <h3>Programming</h3>
-        <div class="pf-tags">
-          <span class="pf-tag">Python</span>
-          <span class="pf-tag">Flask</span>
-          <span class="pf-tag">PostgreSQL</span>
-          <span class="pf-tag">React</span>
-          <span class="pf-tag">Git</span>
-          <span class="pf-tag">GitHub</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ── Projects ──────────────────────────────────────────────────────── -->
-  <section class="pf-section">
-    <h2 class="pf-section-title">Projects</h2>
+    <h2>Projects</h2>
     <div class="pf-grid">
-      <article class="pf-card">
-        <h3>ASFA</h3>
-        <p class="pf-meta">Flask · PostgreSQL · AWS · Strava API</p>
-        <p>
-          A personal operating system: one password-gated dashboard aggregating
-          mail, calendar, training, nutrition and trading activity, with an AI
-          layer for daily briefings and scheduled background jobs. 173+ tests.
-          You are looking at it.
-        </p>
-      </article>
-      <article class="pf-card">
-        <h3>NQ ORB Bot</h3>
-        <p class="pf-meta">Python · Trading research</p>
-        <p>
-          An opening-range-breakout backtest engine for NQ futures — strategy
-          rules, historical validation and performance reporting over real
-          market data.
-        </p>
-      </article>
-      <article class="pf-card">
-        <h3>Gym Website</h3>
-        <p class="pf-meta">PHP · MySQL · T Level project</p>
-        <p>
-          A full membership site built for the T Level programme: server-rendered
-          pages backed by a relational schema, with authentication and
-          input-sanitised forms.
-        </p>
-      </article>
+      <article><h3>ASFA</h3><p class="pf-with">Python, Flask, PostgreSQL, JavaScript</p><p>A personal operating system that runs on my own Mac. Training, food, sleep, spending and an apprenticeship scanner share one screen, with 13 background agents and scheduled jobs behind it, and over 1,800 automated tests. You are looking at it.</p></article>
+      <article><h3>NQ ORB Bot</h3><p class="pf-with">Python, trading research</p><p>An opening-range-breakout backtest engine for NQ futures: strategy rules, historical validation and performance reporting over real market data.</p></article>
+      <article><h3>Gym website</h3><p class="pf-with">PHP, MySQL</p><p>A full membership site built for my T Level: server-rendered pages backed by a relational schema, with authentication and input-sanitised forms.</p></article>
     </div>
   </section>
 
-  <!-- ── Education ─────────────────────────────────────────────────────── -->
   <section class="pf-section">
-    <h2 class="pf-section-title">Education</h2>
-    <ul class="pf-timeline">
-      <li>
-        <p class="pf-role">T Level — Digital Software Development</p>
-        <p class="pf-where">Leigh UTC Dartford &nbsp;·&nbsp; Sept 2025 – May 2027</p>
-      </li>
-      <li>
-        <p class="pf-role">AWS Certified Cloud Practitioner</p>
-        <p class="pf-where">In progress</p>
-      </li>
-      <li>
-        <p class="pf-role">GCSEs</p>
-        <p class="pf-where">Leigh Academy Blackheath</p>
-      </li>
-    </ul>
+    <h2>Skills</h2>
+    <div class="pf-grid">
+      <div><h3>Cloud and security</h3><p>AWS (Cloud Practitioner in progress), authentication, SQL injection prevention</p></div>
+      <div><h3>AI and automation</h3><p>AI agents, Claude API, task automation</p></div>
+      <div><h3>Programming</h3><p>Python, Flask, PostgreSQL, React, Git, GitHub</p></div>
+    </div>
   </section>
 
-  <footer class="pf-foot">
-    <span>ASFA // PORTFOLIO</span>
-  </footer>
-
+  <section class="pf-section">
+    <h2>Education</h2>
+    <ul class="pf-list">
+      <li>T Level in Digital Software Development, Leigh UTC Dartford <span>September 2025 to May 2027</span></li>
+      <li>AWS Certified Cloud Practitioner <span>In progress</span></li>
+      <li>GCSEs, Leigh Academy Blackheath</li>
+    </ul>
+  </section>
 </main>
 </body>
 </html>

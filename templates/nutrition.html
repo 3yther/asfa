@@ -140,7 +140,7 @@
         <!-- SEARCH pane -->
         <div class="nh-pane" data-nh-pane="search">
           <div class="nh-search-row">
-            <input type="text" class="nutri-input" id="nh-search" placeholder="FIND A FOOD" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="nh-suggest">
+            <input type="text" class="nutri-input" id="nh-search" placeholder="Find a food" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="nh-suggest">
             <button type="button" class="btn btn-ghost nh-icon-btn" id="nh-barcode-btn" title="Scan barcode" aria-label="Scan barcode">⊞</button>
           </div>
           <ul class="nh-suggest" id="nh-suggest" role="listbox" hidden></ul>
@@ -148,7 +148,7 @@
           <!-- Barcode inline (revealed by the barcode button) -->
           <div class="nh-barcode-box" id="nh-barcode-box" hidden>
             <div class="nh-search-row">
-              <input type="text" class="nutri-input" id="nh-barcode-input" inputmode="numeric" placeholder="SCAN OR TYPE BARCODE">
+              <input type="text" class="nutri-input" id="nh-barcode-input" inputmode="numeric" placeholder="Scan or type barcode">
               <button type="button" class="btn btn-ghost" id="nh-barcode-lookup">Look Up</button>
             </div>
           </div>
@@ -157,7 +157,7 @@
           <div class="nh-picked" id="nh-picked" hidden>
             <div class="nutri-preview" id="nh-picked-name"></div>
             <div class="nh-portion-row">
-              <input type="number" class="nutri-input nh-amount" id="nh-amount" min="0" step="any" value="100" placeholder="AMOUNT">
+              <input type="number" class="nutri-input nh-amount" id="nh-amount" min="0" step="any" value="100" placeholder="Amount">
               <select class="nutri-input nh-unit" id="nh-unit" aria-label="Serving unit" hidden></select>
               <input type="time" class="nutri-input" id="nh-time">
             </div>
@@ -170,14 +170,14 @@
 
         <!-- QUICK-ADD pane -->
         <div class="nh-pane" data-nh-pane="quick" hidden>
-          <input type="text" class="nutri-input" id="nh-q-name" maxlength="120" placeholder="WHAT DID YOU EAT?">
-          <input type="number" class="nutri-input" id="nh-q-cals" min="0" step="1" placeholder="CALORIES">
+          <input type="text" class="nutri-input" id="nh-q-name" maxlength="120" placeholder="What did you eat?">
+          <input type="number" class="nutri-input" id="nh-q-cals" min="0" step="1" placeholder="Calories">
           <details class="nh-q-macros">
             <summary>Add macros (optional)</summary>
             <div class="nutri-macros">
-              <input type="number" class="nutri-input" id="nh-q-protein" min="0" step="0.1" placeholder="PROTEIN G">
-              <input type="number" class="nutri-input" id="nh-q-carbs" min="0" step="0.1" placeholder="CARBS G">
-              <input type="number" class="nutri-input" id="nh-q-fat" min="0" step="0.1" placeholder="FAT G">
+              <input type="number" class="nutri-input" id="nh-q-protein" min="0" step="0.1" placeholder="Protein, g">
+              <input type="number" class="nutri-input" id="nh-q-carbs" min="0" step="0.1" placeholder="Carbs, g">
+              <input type="number" class="nutri-input" id="nh-q-fat" min="0" step="0.1" placeholder="Fat, g">
             </div>
           </details>
           <input type="time" class="nutri-input" id="nh-q-time">
@@ -236,7 +236,7 @@
       <button type="button" class="nh-modal-close" id="nh-prep-close" aria-label="Close">×</button>
       <div class="nh-modal-title" id="nh-prep-title">New meal prep</div>
       <div class="nh-modal-sub">Log a batch cook once, then log portions on any day.</div>
-      <input type="text" class="nutri-input" id="nh-prep-name" maxlength="80" placeholder="NAME (e.g. Chicken rice batch)">
+      <input type="text" class="nutri-input" id="nh-prep-name" maxlength="80" placeholder="Name (e.g. Chicken rice batch)">
       <label class="nh-goal-field"><span class="hud-label">Portions</span><input type="number" class="nutri-input" id="nh-prep-portions" min="1" step="1" value="4"></label>
       <div class="hud-label nh-section-label">Ingredients</div>
       <div class="nh-prep-items" id="nh-prep-items"></div>
@@ -290,7 +290,7 @@
       <button type="button" class="nh-modal-close" id="nh-template-close" aria-label="Close">×</button>
       <div class="nh-modal-title" id="nh-template-title">Save as template</div>
       <div class="nh-modal-sub">Pick which of today's meals to snapshot.</div>
-      <input type="text" class="nutri-input" id="nh-template-name" maxlength="80" placeholder="TEMPLATE NAME">
+      <input type="text" class="nutri-input" id="nh-template-name" maxlength="80" placeholder="Template name">
       <ul class="nh-copy-list" id="nh-template-list"></ul>
       <button type="button" class="btn btn-grad" id="nh-template-save">Save template</button>
       <div class="nutri-err" id="nh-template-err" role="alert"></div>

@@ -204,6 +204,18 @@ async function load() { try { const r = await fetch('/api/hive', { credentials: 
 $('#bar').onsubmit = async e => { e.preventDefault(); const t = box.value.trim(); if (!t) return; box.disabled = true;
   try { const r = await post('/api/hive/log', { text: t }); tell(r.message, r.ok, r.undo); if (r.ok) { box.value = ''; if (r.open) { location.href = r.open; return; } await load(); ripple(r.area); if (!still) { const h = hubs.findIndex(q => q.key === r.area); if (h >= 0) { reach(h, true); left = 9; wait = .25; } } } } catch { tell('That didn’t save. ASFA may be restarting; try again in a moment.', false); }
   box.disabled = false; box.focus(); };
+/* The mic. Ronin listens with Apple's on-device recogniser and passes back what it heard; a browser is used only if it can
+   recognise speech on the device too, so your voice never leaves the Mac. Where neither is possible the button stays hidden. */
+{ const mic = $('#mic'), native = window.webkit?.messageHandlers?.asfaMic, SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, on = false;
+  const hear = (v) => { on = v; mic.setAttribute('aria-pressed', v); mic.setAttribute('aria-label', v ? 'Stop listening' : 'Say it instead'); if (v) tell('Listening…', true); };
+  const got = ({ text, final, error }) => { if (error) { hear(false); return tell(error, false); } if (text) box.value = text; if (final) { hear(false); say.className = ''; if (text) $('#bar').requestSubmit(); } };
+  window.asfaHeard = got;
+  const start = native ? () => native.postMessage('start') : () => { rec = new SR(); Object.assign(rec, { lang: 'en-GB', interimResults: true, processLocally: true });
+    rec.onresult = e => { const r = [...e.results]; got({ text: r.map(x => x[0].transcript).join(''), final: r.at(-1).isFinal }); };
+    rec.onerror = e => got({ error: e.error === 'not-allowed' ? 'The microphone is switched off for ASFA in your browser.' : e.error === 'no-speech' ? 'I didn’t hear anything.' : 'I couldn’t listen just then.' }); rec.onend = () => on && hear(false); rec.start(); };
+  const stop = () => native ? native.postMessage('stop') : rec?.stop();
+  mic.onclick = () => { if (on) return stop(); box.value = ''; hear(true); start(); };
+  if (native) mic.hidden = false; else SR?.available?.({ langs: ['en-GB'], processLocally: true }).then(s => { mic.hidden = s !== 'available'; }, () => {}); }
 $('#undo').onclick = async () => { const u = undo; if (!u) return; const r = await post('/api/hive/undo', u).catch(() => ({})); tell(r.ok ? 'Taken back.' : 'Couldn’t take that back.', r.ok); load(); };
 addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== box) { e.preventDefault(); box.focus(); } });
 function clock() { const d = new Date(); $('#hm').textContent = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); $('#day').textContent = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); setTimeout(clock, (60 - d.getSeconds()) * 1000 + 30); }

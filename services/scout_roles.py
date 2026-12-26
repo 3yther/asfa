@@ -104,7 +104,8 @@ def to_card(row: dict, last_visited: str = "", detail: dict = None,
     detail = detail or {}
     closing = detail.get("closing_date") or row.get("closing_date")
     employer = row.get("employer_name_raw") or row.get("company") or ""
-    found = row.get("found_date") or ""
+    closing = str(closing)[:10] if closing else None      # a date from Postgres, text from SQLite
+    found = str(row.get("found_date") or "")
 
     # Computed, never read from the row: see watchlist_terms(). With no
     # watchlist passed the row's own value is used, which keeps a caller that
@@ -286,10 +287,10 @@ def channel_states() -> list:
 
     return [
         {"key": "bell", "label": "Command screen", "configured": True,
-         "detail": "Shown under Reminders. A Mac notification too, if that is on in System."},
+         "detail": "Shown under Reminders on the Day page. A Mac notification too, if that is on in System."},
         {"key": "telegram", "label": "Telegram", "configured": telegram_ok,
          "detail": ("Bot token and chat ID are set." if telegram_ok else
-                    "Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to enable.")},
+                    "It needs a new bot token before it can send anything.")},
     ]
 
 

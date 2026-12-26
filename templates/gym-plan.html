@@ -131,6 +131,18 @@
     .week-grid { grid-template-columns: 1fr; }
     .road-stop { border-radius: 8px !important; border-left: 1px solid var(--line) !important; }
   }
+
+  /* In step with the other pages: thin rules, not boxes, and nothing too faint to read. */
+  .plan-screen { --text-faint: var(--soft); --text-dim: var(--soft); --cyan-glow: transparent; max-width: min(1240px, 94vw); margin: 0 auto 0 3.2vw; padding: clamp(74px, calc(44px + 5.4vh), 104px) 0 110px; }
+  .plan-screen .card { padding-left: 0; padding-right: 0; }
+  .plan-split-name { font: 400 17px Inter, sans-serif; color: var(--paper); } .plan-desc, .plan-notes, .empty-note { font-size: 16px; }
+  .qs-grid { gap: 0 34px; } .qs-card { border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: none; padding: 16px 0; }
+  .qs-label { font-weight: 400; font-size: 16px; } .qs-value { font: 400 38px/1.1 Yuji, serif; color: var(--paper); } .qs-value.val-muted { font-size: 25px; } .qs-sub { font-size: 15px; }
+  .week-grid { gap: 0 22px; } .day-col { border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: none; padding: 14px 0; } .day-col.is-today { border-top: 3px solid var(--red2); box-shadow: none; padding-top: 12px; }
+  .day-name { font-weight: 400; font-size: 15px; } .day-type { border: 0; padding: 0; background: none; font: 400 21px/1.2 Yuji, serif; color: var(--paper) !important; }
+  .day-ex li { padding-left: 0; font-size: 15px; } .day-ex li::before { display: none; } .ex-presc, .day-note { font-size: 14.5px; font-style: normal; }
+  .tally-chip { border: 0; background: none; padding: 0; font: 400 16px Inter, sans-serif; margin-right: 12px; } .tally-chip b { color: var(--paper); }
+  .modal-box { background: #0b1219; border: 0; border-radius: 4px; }
 </style>
 </head>
 <body class="gym-body">
@@ -180,7 +192,7 @@
   <!-- ══ SECTION 3 — September goals ═══════════════════════════════════ -->
   <div class="card sci-fi-panel">
     <div class="card-head">
-      <h2>September Goals</h2>
+      <h2>Goals</h2>
       <span class="muted-sub" id="goals-deadline"></span>
     </div>
     <div class="goal-list" id="goals">
@@ -218,8 +230,7 @@
     if (!s) return;
     const cards = [];
 
-    cards.push(card("Days to September", s.days_until_september ?? "—",
-      s.target_date ? `${s.days_until_target} days to the ${s.target_date} target` : ""));
+    if (s.target_date && s.days_until_target >= 0) cards.push(card("Days to your target", s.days_until_target, esc(s.target_date)));
 
     cards.push(s.kg_to_lose == null
       ? card("To lose", s.goal_bodyweight == null ? "Not set" : "No weigh-in",

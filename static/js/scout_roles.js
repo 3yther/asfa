@@ -267,13 +267,21 @@
     { key: "withdrawn", label: "Withdrawn" },
   ];
 
+  const PROVIDERS = { gov_uk: "GOV.UK", reed: "Reed", google_jobs: "Google Jobs" };
+
+  // "2027-01-07" becomes "7 Jan 2027"; anything that isn't a date is left as it came.
+  function nice(v) {
+    const d = /^\d{4}-\d\d-\d\d/.test(v || "") ? new Date(v.slice(0, 10) + "T12:00") : null;
+    return d && !isNaN(d) ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : v;
+  }
+
   function cardHtml(card) {
     const meta = [];
     if (card.course) meta.push(esc(card.course));
     if (card.locations && card.locations.length) meta.push(esc(card.locations[0]));
     if (card.wage) meta.push(esc(card.wage));
-    if (card.closing_date) meta.push("Closes " + esc(card.closing_date));
-    if (card.source) meta.push(esc(card.source));
+    if (card.closing_date) meta.push("Closes " + esc(nice(card.closing_date)));
+    if (card.source) meta.push(esc(PROVIDERS[card.source] || card.source));
 
     return '<article class="sr-card' + (card.is_new ? " is-new" : "") +
       '" style="--sr-tile: var(' + esc(card.tile_token) + ');">' +
@@ -597,12 +605,12 @@
       field("Starts", card.start_date),
       field("Duration", card.duration),
       field("Closes", card.closing_date && card.days_left !== null
-        ? card.closing_date + " (" + (card.days_left < 0 ? "passed"
+        ? nice(card.closing_date) + " (" + (card.days_left < 0 ? "passed"
             : plural(card.days_left, "day") + " left") + ")"
-        : card.closing_date),
+        : nice(card.closing_date)),
       field("Location" + ((card.locations || []).length > 1 ? "s" : ""), locs),
-      field("Provider", card.source),
-      field("Found", card.found_date),
+      field("Provider", PROVIDERS[card.source] || card.source),
+      field("Found", nice(card.found_date)),
       "</dl>",
       '<div class="sr-card-actions" style="margin-bottom:16px;">' +
         stageSelect(card) + "</div>",
@@ -716,16 +724,12 @@
 
   function renderCleanupNote(data) {
     const note = $("sr-cleanup-note");
-    const label = data.auto_stage_label || data.auto_stage || "Saved";
     const days = data.cleanup_days || 14;
     const risk = data.cleanup_at_risk;
     const exempt = data.cleanup_exempt;
-    const bits = ["<b>Housekeeping.</b> Listings still at &ldquo;" +
-      esc(label) + "&rdquo; are cleared " + days +
-      " days after Scout found them. Move one to any other stage and it " +
-      "stays for good \u2014 an apprenticeship cycle runs for months, so " +
-      "age alone says nothing about whether a role still matters."];
-    if (risk !== null && risk !== undefined) {
+    const bits = ["A role Scout found that you never touch is cleared after " + days +
+      " days. Move it to any stage and it stays for good."];
+    if (risk) {
       bits.push("The next run would clear " + plural(risk, "listing") +
         (exempt ? " and keep " + plural(exempt, "tracked one") : "") + ".");
     }
@@ -747,9 +751,9 @@
     const kind = row.kind || "programme";
     const when = [];
     if (row.next_step) when.push(esc(row.next_step));
-    if (row.next_step_date) when.push("by " + esc(row.next_step_date));
-    else if (row.applied_date) when.push("applied " + esc(row.applied_date));
-    else if (row.deadline) when.push("closes " + esc(row.deadline));
+    if (row.next_step_date) when.push("by " + esc(nice(row.next_step_date)));
+    else if (row.applied_date) when.push("applied " + esc(nice(row.applied_date)));
+    else if (row.deadline) when.push("closes " + esc(nice(row.deadline)));
     // A programme can go back to "not started"; a listing goes back to
     // untracked, which is Scout's auto stage and therefore deletable again.
     const opts = ['<option value="">' +
@@ -847,9 +851,9 @@
     const months = data.months || [];
     const now = data.current_month;
     if (!(data.rows || []).length) {
-      const msg = '<div class="sr-empty">No programmes yet. Import your ' +
-        "spreadsheet to fill this in.</div>";
-      grid.innerHTML = ""; cards.innerHTML = msg;
+      grid.innerHTML = '<div class="sr-empty">No programmes yet. They come from ' +
+        "your tracker spreadsheet: ask Claude to import it.</div>";
+      cards.innerHTML = "";
       return;
     }
 
@@ -893,8 +897,8 @@
           esc(m.slice(0, 1).toUpperCase()) + "</span>";
       }).join("");
       const bits = [];
-      if (r.confirmed_open_date) bits.push("Opens " + esc(r.confirmed_open_date));
-      if (r.confirmed_close_date) bits.push("Closes " + esc(r.confirmed_close_date));
+      if (r.confirmed_open_date) bits.push("Opens " + esc(nice(r.confirmed_open_date)));
+      if (r.confirmed_close_date) bits.push("Closes " + esc(nice(r.confirmed_close_date)));
       if (!bits.length && r.typical_close) {
         bits.push("Typically closes " + esc(r.typical_close));
       }
@@ -977,7 +981,7 @@
         filters: state.filters,
         channels: ["bell", "telegram"],
       });
-      toast("Alert saved. It runs with the nightly scan.");
+      toast("Alert saved. It is checked after every scan.");
       state.loaded.alerts = false;
     } catch (e) {
       toast("Could not save that alert (" + e.message + ")", true);

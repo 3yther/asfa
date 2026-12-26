@@ -30,6 +30,41 @@ def _int(s):
     return int(re.sub(r"[,\s]", "", s))
 
 
+_ONES = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
+                                    "sixteen seventeen eighteen nineteen".split())}
+_TENS = {w: 10 * i for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
+_COUNT = "|".join([*_ONES, *_TENS, "hundred", "thousand"])
+_WORDS = re.compile(rf"\b(?:{_COUNT})(?:(?: and)?[ -](?:{_COUNT}))*\b")
+
+
+def _figure(m):
+    total = part = 0
+    for w in re.split(r"[ -]", m[0]):
+        if w in _ONES:
+            part += _ONES[w]
+        elif w in _TENS:
+            part += _TENS[w]
+        elif w == "hundred":
+            part = (part or 1) * 100
+        elif w == "thousand":
+            total, part = total + (part or 1) * 1000, 0
+    return str(total + part)
+
+
+def spoken(t):
+    """What you say, as what you would have typed: "bench press sixty kilos three sets of eight" becomes
+    "bench press 60 kg 3x8". Typed text passes through unchanged."""
+    t = _WORDS.sub(_figure, re.sub(r"\ban? (?=hundred|thousand)", "", t))
+    t = re.sub(r"\bhalf an? (hour|lit(?:re|er))\b", r"0.5 \1", t)
+    t = re.sub(r"(\d+) (?:and a half|point 5)\b", r"\1.5", t)
+    t = re.sub(r"(\d+) point (\d)", r"\1.\2", t)
+    t = re.sub(r"\b(?:millilit(?:re|er)s?|mils?|mls)\b", "ml", t)
+    t = re.sub(r"\b(?:kilos?|kilogram(?:me)?s?|kgs)\b", "kg", t)
+    t = re.sub(r"(\d+) sets? (?:of|by|x) (\d+)", r"\1x\2", t)
+    t = re.sub(r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?),? (?:and )?(?:quality |rated |it was )?([1-5])(?: out of 5|/5)\b", r"\1h \2/5", t)
+    return re.sub(r"^(?:i |i've |please |can you |log that i )+", "", t)
+
+
 def _no(msg, **extra):
     return {"ok": False, "message": msg, **extra}
 
@@ -156,6 +191,7 @@ RULES = [
 
 def run(text, today=None):
     t = " ".join((text or "").lower().replace("’", "'").split()).rstrip(".!")
+    t = spoken(t)
     if not t:
         return _no(EXAMPLES)
     if len(t) > 200:

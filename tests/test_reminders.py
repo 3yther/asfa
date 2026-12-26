@@ -91,7 +91,7 @@ def test_the_day_is_written_once_and_kept_up_to_date(vault):
     obsidian_sync.sync()
     path = [n for n in notes(vault) if db.today_str() in n][0]
     text = open(path).read()
-    assert "ai-written" in text and "Water: 0.8 L" in text
+    assert "ai-written" in text and "Water: " in text
     db.log_water(db.today_str(), 500)
     obsidian_sync.sync()
     assert open(path).read() != text

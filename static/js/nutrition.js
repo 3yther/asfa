@@ -183,7 +183,7 @@ function nhRenderMeals(meals) {
     html += `<div class="nh-meal-group"><div class="hud-label nh-group-head">` +
       `<span>${b}</span>` +
       `<button type="button" class="nh-save-tpl" data-nh-save-tpl="${b}" ` +
-      `title="Save ${b} as template" aria-label="Save ${b} as template">▾ SAVE</button></div>`;
+      `title="Save ${b} as template" aria-label="Save ${b} as template">Save</button></div>`;
     rows.forEach((m) => {
       const macros = `${nhNum(m.protein)}P · ${nhNum(m.carbs)}C · ${nhNum(m.fat)}F`;
       const undo = Number(m.id) === lastId
@@ -381,12 +381,12 @@ function nhRenderTrendsChart(trends) {
     options: {
       responsive: true, maintainAspectRatio: false, animation: false,
       plugins: {
-        legend: { labels: { color: NH_TICK, font: { size: 9 }, filter: (l) => !l.text.includes("goal") } },
+        legend: { labels: { color: NH_TICK, font: { size: 12 }, filter: (l) => !l.text.includes("goal") } },
         tooltip: { mode: "index", intersect: false },
       },
       scales: {
-        x: { grid: { color: NH_GRID }, ticks: { color: NH_TICK, font: { size: 9 } } },
-        y: { grid: { color: NH_GRID }, ticks: { color: NH_TICK, font: { size: 9 } }, beginAtZero: true },
+        x: { grid: { color: NH_GRID }, ticks: { color: NH_TICK, font: { size: 12 } } },
+        y: { grid: { color: NH_GRID }, ticks: { color: NH_TICK, font: { size: 12 } }, beginAtZero: true },
       },
     },
   });
@@ -420,8 +420,8 @@ function nhRenderBalanceChart(trends) {
       responsive: true, maintainAspectRatio: false, animation: false,
       plugins: { legend: { display: false } },
       scales: {
-        x: { grid: { display: false }, ticks: { color: NH_TICK, font: { size: 8 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } },
-        y: { grid: { color: NH_GRID }, ticks: { color: NH_TICK, font: { size: 9 } }, beginAtZero: true },
+        x: { grid: { display: false }, ticks: { color: NH_TICK, font: { size: 12 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } },
+        y: { grid: { color: NH_GRID }, ticks: { color: NH_TICK, font: { size: 12 } }, beginAtZero: true },
       },
     },
   });
@@ -493,11 +493,11 @@ function nhPrepAddItemRow(item) {
   row.className = "nh-prep-item-row";
   const it = item || {};
   row.innerHTML =
-    `<input type="text" class="nutri-input nh-pi-name" maxlength="80" placeholder="FOOD" value="${esc(it.food_name || "")}">` +
+    `<input type="text" class="nutri-input nh-pi-name" maxlength="80" placeholder="Food" value="${esc(it.food_name || "")}">` +
     `<input type="number" class="nutri-input nh-pi-p" min="0" step="0.1" placeholder="P" value="${it.protein ?? ""}">` +
     `<input type="number" class="nutri-input nh-pi-c" min="0" step="0.1" placeholder="C" value="${it.carbs ?? ""}">` +
     `<input type="number" class="nutri-input nh-pi-f" min="0" step="0.1" placeholder="F" value="${it.fat ?? ""}">` +
-    `<input type="number" class="nutri-input nh-pi-k" min="0" step="1" placeholder="KCAL" value="${it.kcal ?? ""}">` +
+    `<input type="number" class="nutri-input nh-pi-k" min="0" step="1" placeholder="kcal" value="${it.kcal ?? ""}">` +
     `<button type="button" class="nh-del nh-pi-rm" aria-label="Remove ingredient">×</button>`;
   row.querySelector(".nh-pi-rm").addEventListener("click", () => { row.remove(); nhPrepUpdateTotals(); });
   row.querySelectorAll("input").forEach((i) => i.addEventListener("input", nhPrepUpdateTotals));
@@ -559,11 +559,11 @@ async function nhSavePrep() {
   try {
     await apiPost("/api/nutrition/meal-prep/create",
       { name, portions, items, date_prepared: NH.date });
-    toast("MEAL PREP SAVED");
+    toast("Meal prep saved");
     nhModal("nh-prep-modal", false);
     await fetchNutritionHub();
   } catch {
-    if (err) err.textContent = "Save failed — try again.";
+    if (err) err.textContent = "Save failed . Try again.";
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -589,12 +589,12 @@ async function nhDoPrepUse() {
   try {
     await apiPost(`/api/nutrition/meal-prep/${NH.prepUseId}/log-usage`,
       { portions_consumed: n, date: NH.date });
-    toast(`LOGGED ${n} PORTION${n > 1 ? "S" : ""}`);
+    toast(`Logged ${n} PORTION${n > 1 ? "S" : ""}`);
     NH.prepUseId = null;
     nhModal("nh-prep-use-modal", false);
     await fetchNutritionHub();
   } catch {
-    if (err) err.textContent = "Log failed — try again.";
+    if (err) err.textContent = "Log failed . Try again.";
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -603,10 +603,10 @@ async function nhDoPrepUse() {
 async function nhDeletePrep(prepId) {
   try {
     await apiDelete(`/api/nutrition/meal-prep/${prepId}`);
-    toast("MEAL PREP DELETED");
+    toast("Meal prep deleted");
     await fetchNutritionHub();
   } catch {
-    toast("DELETE FAILED");
+    toast("Delete failed");
   }
 }
 
@@ -628,7 +628,7 @@ async function nhLogMealWater(ml) {
     await fetchNutritionHub();
   } catch {
     const sub = document.getElementById("nh-water-sub");
-    if (sub) sub.textContent = "Log failed — try again.";
+    if (sub) sub.textContent = "Log failed . Try again.";
   }
 }
 
@@ -644,9 +644,9 @@ async function nhLogFavorite(name) {
   if (!name) return;
   try {
     await apiPost("/api/nutrition/log-favorite", { food_name: name, date: NH.date });
-    toast("LOGGED " + name.toUpperCase());
+    toast("Logged " + name.toUpperCase());
     await refreshDay();
-  } catch { toast("LOG FAILED"); }
+  } catch { toast("Log failed"); }
 }
 
 // ── Templates: log an existing one (with a confirm), or build a new one ───────
@@ -670,11 +670,11 @@ async function nhDoLogTemplate() {
     const d = await apiPost("/api/nutrition/log-template",
       { template_id: nhPendingTpl, date: NH.date });
     nhModal("nh-tpl-confirm-modal", false);
-    toast(`LOGGED ${d.meals_logged || 0} ITEM${d.meals_logged === 1 ? "" : "S"}`);
+    toast(`Logged ${d.meals_logged || 0} ITEM${d.meals_logged === 1 ? "" : "S"}`);
     nhPendingTpl = null;
     await refreshDay();
   } catch {
-    toast("LOG FAILED");
+    toast("Log failed");
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -688,7 +688,7 @@ function nhOpenTemplateModal(preselect) {
   const err = document.getElementById("nh-template-err");
   if (err) err.textContent = "";
   const meals = NH.meals || [];
-  if (!meals.length) { toast("NO MEALS TO SAVE ON THIS DAY"); return; }
+  if (!meals.length) { toast("No meals to save on this day"); return; }
   if (name) name.value = preselect || "";
   if (list) {
     list.innerHTML = meals.map((m) => {
@@ -708,20 +708,20 @@ async function nhSaveTemplate() {
   const setErr = (m) => { if (err) err.textContent = m || ""; };
   setErr("");
   const name = (document.getElementById("nh-template-name")?.value || "").trim();
-  if (!name) { setErr("NAME THE TEMPLATE"); return; }
+  if (!name) { setErr("Name the template"); return; }
   const ids = [...document.querySelectorAll("[data-nh-tpl-meal]")]
     .filter((cb) => cb.checked).map((cb) => parseInt(cb.dataset.nhTplMeal, 10))
     .filter((n) => !isNaN(n));
-  if (!ids.length) { setErr("PICK AT LEAST ONE MEAL"); return; }
+  if (!ids.length) { setErr("Pick at least one meal"); return; }
   const btn = document.getElementById("nh-template-save");
   if (btn) btn.disabled = true;
   try {
     await apiPost("/api/nutrition/template", { name, meal_ids: ids });
     nhModal("nh-template-modal", false);
-    toast("TEMPLATE SAVED");
+    toast("Template saved");
     await refreshDay();
   } catch {
-    setErr("SAVE FAILED — TRY AGAIN");
+    setErr("Save failed . Try again");
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -920,14 +920,14 @@ function nhShowPicked(food, mode) {
     // else grams (amount 100) — identical to the old grams-only behaviour.
     if (NH.picked.portions.length) {
       if (unit) unit.value = "portion:0";
-      if (amount) { amount.value = "1"; amount.placeholder = "AMOUNT"; }
+      if (amount) { amount.value = "1"; amount.placeholder = "Amount"; }
     } else {
       if (unit) unit.value = "g";
-      if (amount) { amount.value = "100"; amount.placeholder = "AMOUNT"; }
+      if (amount) { amount.value = "100"; amount.placeholder = "Amount"; }
     }
   } else {
     if (unit) unit.hidden = true;
-    if (amount) { amount.value = "1"; amount.placeholder = "SERVINGS"; }
+    if (amount) { amount.value = "1"; amount.placeholder = "Servings"; }
   }
   if (box) box.hidden = false;
   nhResolvePortion();
@@ -1035,7 +1035,7 @@ async function nhLogPicked() {
   if (btn) btn.disabled = true;
   try {
     await apiPost("/api/nutrition/log", payload);
-    toast("MEAL LOGGED");
+    toast("Meal logged");
     NH.picked = null;
     const box = document.getElementById("nh-picked"); if (box) box.hidden = true;
     const s2 = document.getElementById("nh-search"); if (s2) s2.value = "";
@@ -1083,7 +1083,7 @@ async function nhQuickAdd() {
   const setErr = (m) => { if (err) err.textContent = m || ""; };
   setErr("");
   const name = document.getElementById("nh-q-name")?.value.trim();
-  if (!name) { setErr("ENTER WHAT YOU ATE"); return; }
+  if (!name) { setErr("Enter what you ate"); return; }
   const calsRaw = document.getElementById("nh-q-cals")?.value;
   const num = (id) => {
     const raw = document.getElementById(id)?.value;
@@ -1092,11 +1092,11 @@ async function nhQuickAdd() {
     return isNaN(v) ? NaN : v;
   };
   const protein = num("nh-q-protein"), carbs = num("nh-q-carbs"), fat = num("nh-q-fat");
-  if ([protein, carbs, fat].some((v) => isNaN(v) || v < 0)) { setErr("MACROS MUST BE ≥ 0"); return; }
+  if ([protein, carbs, fat].some((v) => isNaN(v) || v < 0)) { setErr("Macros must be ≥ 0"); return; }
   const payload = { date: NH.date, food_name: name, protein, carbs, fat, source: "quick-add" };
   if (calsRaw != null && calsRaw !== "") {
     const c = parseFloat(calsRaw);
-    if (isNaN(c) || c < 0) { setErr("CALORIES MUST BE ≥ 0"); return; }
+    if (isNaN(c) || c < 0) { setErr("Calories must be ≥ 0"); return; }
     payload.calories = c;
   }
   const time = document.getElementById("nh-q-time")?.value.trim();
@@ -1105,12 +1105,12 @@ async function nhQuickAdd() {
   if (btn) btn.disabled = true;
   try {
     await apiPost("/api/nutrition/log", payload);
-    toast("MEAL LOGGED");
+    toast("Meal logged");
     ["nh-q-name", "nh-q-cals", "nh-q-protein", "nh-q-carbs", "nh-q-fat", "nh-q-time"]
       .forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
     await fetchNutritionHub();
   } catch {
-    setErr("LOG FAILED — TRY AGAIN");
+    setErr("Log failed . Try again");
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -1119,9 +1119,9 @@ async function nhQuickAdd() {
 async function nhUndo() {
   try {
     await apiPost("/api/nutrition/undo", { date: NH.date });
-    toast("MEAL REMOVED");
+    toast("Meal removed");
     await fetchNutritionHub();
-  } catch { toast("UNDO FAILED"); }
+  } catch { toast("Undo failed"); }
 }
 
 // ── Delete any single meal (confirm modal → delete-meal → refresh) ────────────────
@@ -1144,7 +1144,7 @@ async function nhDoDelete() {
     nhPendingDel = null;
     await refreshDay();   // totals · rings · week strip · score all move together
   } catch {
-    toast("DELETE FAILED");
+    toast("Delete failed");
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -1157,8 +1157,8 @@ async function nhOpenCopy() {
   const sub = document.getElementById("nh-copy-sub");
   let meals = [];
   try { meals = (await apiGet(`/api/nutrition/date/${prevDate}`)).meals || []; }
-  catch { toast("COULDN'T LOAD PREVIOUS DAY"); return; }
-  if (!meals.length) { toast("NOTHING TO COPY FROM " + nhDateLabel(prevDate).toUpperCase()); return; }
+  catch { toast("Couldn't load previous day"); return; }
+  if (!meals.length) { toast("Nothing to copy from " + nhDateLabel(prevDate).toUpperCase()); return; }
   if (sub) sub.textContent = `Log meals from ${nhDateLabel(prevDate)} into ${nhDateLabel(NH.date)}.`;
   if (list) {
     list.innerHTML = meals.map((m, i) =>
@@ -1193,7 +1193,7 @@ async function nhConfirmCopy() {
   }
   if (btn) btn.disabled = false;
   nhModal("nh-copy-modal", false);
-  toast(`LOGGED ${ok} MEAL${ok === 1 ? "" : "S"}`);
+  toast(`Logged ${ok} MEAL${ok === 1 ? "" : "S"}`);
   await fetchNutritionHub();
 }
 
@@ -1216,7 +1216,7 @@ async function nhSaveGoals() {
   const protein = val("nh-goal-protein"), carbs = val("nh-goal-carbs"),
         fat = val("nh-goal-fat"), calories = val("nh-goal-cals");
   if ([protein, carbs, fat, calories].some((v) => isNaN(v) || v < 0)) {
-    setErr("GOALS MUST BE NUMBERS ≥ 0"); return;
+    setErr("Goals must be numbers ≥ 0"); return;
   }
   const btn = document.getElementById("nh-goals-save");
   if (btn) btn.disabled = true;
@@ -1224,11 +1224,11 @@ async function nhSaveGoals() {
     const d = await apiPost("/api/nutrition/goals",
       { protein_goal: protein, carbs_goal: carbs, fat_goal: fat, calorie_goal: calories });
     NH.goals = d.goals || NH.goals;
-    toast("GOALS SAVED");
+    toast("Goals saved");
     nhModal("nh-goals-modal", false);
     await refreshDay();
   } catch {
-    setErr("SAVE FAILED — TRY AGAIN");
+    setErr("Save failed . Try again");
   } finally {
     if (btn) btn.disabled = false;
   }

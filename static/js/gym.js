@@ -517,9 +517,10 @@ function renderExpenditure(exp) {
   const paceSub = paceKg == null ? "not enough weigh-ins"
     : `${paceKg > 0 ? "+" : ""}${round1(paceKg)} kg/week`;
   const etaSub = exp.goal_eta_date
-    ? new Date(exp.goal_eta_date + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+    ? new Date(exp.goal_eta_date + "T00:00:00").toLocaleDateString("en-GB", { month: "short", day: "numeric", year: "numeric" })
     : (exp.note || "not on a losing trend");
-  const etaVal = exp.goal_eta_days == null ? "—" : `${exp.goal_eta_days}d`;
+  const there = exp.goal_eta_days === 0;
+  const etaVal = exp.goal_eta_days == null ? "—" : there ? "Reached" : `${exp.goal_eta_days}d`;
 
   cards.innerHTML = `
     <div class="stat-card sci-fi-panel">
@@ -529,8 +530,8 @@ function renderExpenditure(exp) {
     </div>
     <div class="stat-card sci-fi-panel">
       <div class="stat-value gold">${etaVal}</div>
-      <div class="stat-label">To ${fmtKg(exp.target_kg)}kg</div>
-      <div class="stat-sub">${esc(etaSub)}</div>
+      <div class="stat-label">${there ? "Your" : "To"} ${fmtKg(exp.target_kg)}kg${there ? " target" : ""}</div>
+      <div class="stat-sub">${there ? "set a new one in the plan" : esc(etaSub)}</div>
     </div>
     <div class="stat-card sci-fi-panel">
       <div class="stat-value exp-pace-${pace.cls}">${pace.text}</div>
@@ -1143,7 +1144,7 @@ async function runSearch(q) {
   discoverSkeletons();
   let data;
   try { data = await apiGet(`${DISC_API}?q=${encodeURIComponent(q)}&per_page=24`); }
-  catch (e) { if (seq === DISC.seq) discoverRender([], "Search failed — try again."); return; }
+  catch (e) { if (seq === DISC.seq) discoverRender([], "Search failed . Try again."); return; }
   if (seq !== DISC.seq) return;
   discoverRender(data.exercises, "No match — try a broader term.");
 }
@@ -1175,7 +1176,7 @@ async function addCatalogueToSession(ex, btn, card) {
     if (!already && DISC.mode === "suggested") setTimeout(loadSuggested, 400);
   } catch (e) {
     if (btn) { btn.disabled = false; btn.textContent = "＋ Add"; }
-    toast("Couldn't add — try again");
+    toast("Couldn't add . Try again");
   }
 }
 
@@ -1788,7 +1789,7 @@ async function finishWorkout() {
       return;
     }
     if (e.status === 401 || e.status === 403) {
-      toast("Session expired — reload the page and sign in, your sets are saved", 4200);
+      toast("Session expired — reload the page. Your sets are saved", 4200);
       return;
     }
     toast(`Could not finish session${e.status ? ` (${e.status})` : ""}`, 3200);
@@ -2187,8 +2188,8 @@ $("#bw-form").addEventListener("submit", async (e) => {
 /* ── Chart grid helper ── */
 function gridScales(noXgrid) {
   return {
-    x: { grid: { color: "rgba(140,170,200,.06)" }, ticks: { color: "#6a8", font: { size: 9 } } },
-    y: { grid: { color: noXgrid ? "rgba(140,170,200,.06)" : "rgba(140,170,200,.06)" }, ticks: { color: "#6a8", font: { size: 10 } }, beginAtZero: false },
+    x: { grid: { color: "rgba(140,170,200,.06)" }, ticks: { color: "#9fb0ba", font: { size: 12 } } },
+    y: { grid: { color: noXgrid ? "rgba(140,170,200,.06)" : "rgba(140,170,200,.06)" }, ticks: { color: "#9fb0ba", font: { size: 12 } }, beginAtZero: false },
   };
 }
 
@@ -2285,7 +2286,7 @@ async function submitTrainer(e) {
     const data = await r.json().catch(() => ({}));
     if (r.status === 429 && data.cooling_down) {
       thinking.remove();
-      toast(`Trainer is cooling down — try again in ${data.retry_in}s`);
+      toast(`Trainer is cooling down . Try again in ${data.retry_in}s`);
     } else if (!r.ok) {
       thinking.textContent = "Trainer unavailable right now.";
     } else {
@@ -2788,7 +2789,7 @@ async function boot() {
     [EXERCISES, ROUTINES] = await Promise.all([apiGet(`${API}/exercises`), apiGet(`${API}/routines`)]);
     EX_BY_ID = {}; EXERCISES.forEach(ex => EX_BY_ID[ex.id] = ex);
     await loadPRs();
-  } catch (e) { console.error("boot failed", e); toast("Could not load gym data — are you logged in?"); }
+  } catch (e) { console.error("boot failed", e); toast("Could not load gym data — reload the page"); }
   initSettings();
   initTrainer();
   initExport();

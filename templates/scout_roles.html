@@ -18,7 +18,7 @@
 <body class="sr-body">
 
 {% with active = "scout_roles" %}{% include "nav.html" %}{% endwith %}
-{# ── Shell: a small ASFA mark and the four tabs. No avatar, no name. ───── #}
+{# ── Shell: a small ASFA mark and the tabs. No avatar, no name. ───── #}
 <header class="sr-top">
   <div class="sr-top-in">
     <nav class="sr-tabs" role="tablist" aria-label="Scout screens">
@@ -35,11 +35,6 @@
       <button type="button" class="sr-tab" role="tab" id="tab-alerts"
               aria-controls="screen-alerts" aria-selected="false" data-screen="alerts">Alerts</button>
     </nav>
-    <!-- The older part-time radar. Deliberately NOT inside the tablist above:
-         that element contains tabs, and an <a> among them misreports the tab
-         count to a screen reader. At narrow widths CSS pins this to the bottom
-         of the viewport instead, because the four tabs already fill the bar. -->
-    <a class="sr-alt" href="/scout">Part-time jobs</a>
   </div>
 </header>
 
@@ -49,7 +44,7 @@
 <section class="sr-screen" id="screen-find" role="tabpanel" aria-labelledby="tab-find">
   <h1 class="sr-h1">Find roles</h1>
   <p class="sr-sub">Digital apprenticeships Scout has kept, nationwide. Filters
-     narrow what you see and say so — nothing is hidden.</p>
+     narrow what you see and say so; nothing is hidden.</p>
 
   <form class="sr-searchbar" id="sr-search-form" role="search">
     <div class="sr-search-pill">
@@ -141,8 +136,7 @@
 {# ══ TRACKER ══════════════════════════════════════════════════════════ #}
 <section class="sr-screen" id="screen-tracker" role="tabpanel" aria-labelledby="tab-tracker" hidden>
   <h1 class="sr-h1">Tracker</h1>
-  <p class="sr-sub">Pick a stage from the select, or drag a card if you'd rather.
-     Both write the same record.</p>
+  <p class="sr-sub">Drag a card to move it, or pick a stage from its list.</p>
   <div class="sr-note" id="sr-cleanup-note" hidden></div>
   <div class="sr-board" id="sr-board"></div>
   <div class="sr-more">
@@ -167,14 +161,14 @@
 </section>
 
 {# ══ ALERTS ═══════════════════════════════════════════════════════════ #}
-<section class="sr-screen" id="screen-alerts" role="tabpanel" aria-labelledby="tab-alerts" hidden>
+<section class="sr-screen sr-more" id="screen-alerts" role="tabpanel" aria-labelledby="tab-alerts" hidden>
   <h1 class="sr-h1">Alerts</h1>
   <p class="sr-sub">A saved search notifies you when something new matches it.</p>
 
-  <h2 class="sr-h1" style="font-size:1rem;">Channels</h2>
+  <h2>Channels</h2>
   <div class="sr-channels" id="sr-channels"></div>
 
-  <h2 class="sr-h1" style="font-size:1rem;">Saved searches</h2>
+  <h2>Saved searches</h2>
   <div class="sr-saved" id="sr-saved"></div>
 </section>
 
