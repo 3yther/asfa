@@ -5,6 +5,8 @@ import Carbon.HIToolbox
 import ServiceManagement
 import UniformTypeIdentifiers
 import IOKit.ps
+import AVFoundation
+import Speech
 
 // MARK: - Apps
 
@@ -146,11 +148,63 @@ final class AsfaPanel: NSWindow {
     override func performClose(_ sender: Any?) { onClose?() }
 }
 
+/// Turns what you say into text for ASFA's log box. Everything happens on this Mac: if the on-device recogniser isn't there it
+/// says so, and never falls back to sending sound anywhere.
+final class Ears {
+    var said: ((_ text: String, _ final: Bool, _ error: String?) -> Void)?
+    private let engine = AVAudioEngine()
+    private var request: SFSpeechAudioBufferRecognitionRequest?, task: SFSpeechRecognitionTask?, quiet: Timer?, text = "", turn = 0
+    private(set) var on = false
+
+    func start() {
+        guard !on else { return }
+        on = true; text = ""; turn += 1; let t = turn
+        SFSpeechRecognizer.requestAuthorization { ok in
+            AVCaptureDevice.requestAccess(for: .audio) { mic in
+                DispatchQueue.main.async { [weak self] in
+                    guard let s = self, s.on, s.turn == t else { return }
+                    if ok != .authorized || !mic { s.fail("Ronin needs the microphone and speech recognition. Both are in System Settings, Privacy & Security.") } else { s.listen(t) }
+                }
+            }
+        }
+    }
+    private func listen(_ t: Int) {
+        guard let r = SFSpeechRecognizer(locale: Locale(identifier: "en-GB")), r.isAvailable, r.supportsOnDeviceRecognition else { return fail("This Mac hasn't got English speech recognition yet. Turning on Dictation in System Settings, Keyboard adds it.") }
+        let q = SFSpeechAudioBufferRecognitionRequest(); q.requiresOnDeviceRecognition = true; q.shouldReportPartialResults = true; q.addsPunctuation = false
+        q.contextualStrings = ["ml of water", "barbell bench", "sets of", "kilos", "steps", "slept", "out of five"]
+        let input = engine.inputNode, f = input.outputFormat(forBus: 0)
+        guard f.sampleRate > 0, f.channelCount > 0 else { return fail("I can't find a microphone.") }
+        input.installTap(onBus: 0, bufferSize: 1024, format: f) { b, _ in q.append(b) }
+        request = q
+        do { engine.prepare(); try engine.start() } catch { return fail("The microphone wouldn't start.") }
+        task = r.recognitionTask(with: q) { [weak self] res, err in
+            DispatchQueue.main.async {
+                guard let s = self, s.on, s.turn == t else { return }
+                if let res { s.text = res.bestTranscription.formattedString; if res.isFinal { return s.finish() }; s.said?(s.text, false, nil); s.wait(1.6) }
+                else if err != nil { s.finish() }
+            }
+        }
+        wait(7)     // long enough to start speaking; after that, a pause ends it
+    }
+    private func wait(_ s: TimeInterval) { quiet?.invalidate(); quiet = Timer.scheduledTimer(withTimeInterval: s, repeats: false) { [weak self] _ in self?.finish() } }
+    func stop() { if on { finish() } }
+    /// Close without a word, when ASFA goes away.
+    func drop() { guard on else { return }; close() }
+    private func finish() { let t = text; close(); if t.isEmpty { said?("", true, "I didn't hear anything.") } else { said?(t, true, nil) } }
+    private func fail(_ m: String) { close(); said?("", true, m) }
+    private func close() {
+        on = false; quiet?.invalidate(); quiet = nil
+        if engine.isRunning { engine.stop() }; if request != nil { engine.inputNode.removeTap(onBus: 0) }
+        request?.endAudio(); task?.cancel(); request = nil; task = nil
+    }
+}
+
 final class Asfa: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     static let base = "http://127.0.0.1:5050"
     var onSettled: (() -> Void)?
     private(set) var web: WKWebView!, window: AsfaPanel!
     private var loaded = false, wanted = false, failed = false, turn = 0
+    private let ears = Ears()
     var isOpen: Bool { window?.isVisible ?? false }
 
     // ASFA's log-out button has no job on your own Mac, so here it becomes the way back to the desktop.
@@ -169,6 +223,12 @@ final class Asfa: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
     private func build() {
         let c = WKWebViewConfiguration()
         c.userContentController.add(self, name: "asfaDesk")
+        c.userContentController.add(self, name: "asfaMic")
+        ears.said = { [weak self] text, final, error in
+            var d: [String: Any] = ["text": text, "final": final]; if let error { d["error"] = error }
+            guard let j = try? JSONSerialization.data(withJSONObject: d), let s = String(data: j, encoding: .utf8) else { return }
+            self?.web.evaluateJavaScript("window.asfaHeard && asfaHeard(\(s)); 0")
+        }
         c.userContentController.addUserScript(WKUserScript(source: Self.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         c.mediaTypesRequiringUserActionForPlayback = []
         web = WKWebView(frame: .zero, configuration: c)
@@ -226,7 +286,7 @@ final class Asfa: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
     private var closing = false
     func close() {
         guard isOpen, !closing else { return }
-        closing = true; NSApp.presentationOptions = []
+        closing = true; ears.drop(); NSApp.presentationOptions = []
         NSAnimationContext.runAnimationGroup({ $0.duration = 0.3; window.animator().alphaValue = 0 }) { [weak self] in
             self?.window.orderOut(nil); self?.closing = false; NSApp.setActivationPolicy(.accessory); self?.web.load(URLRequest(url: URL(string: "about:blank")!)) }   // stops its sound and timers
     }
@@ -236,7 +296,10 @@ final class Asfa: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
         a.informativeText = "It starts by itself when you log in. Wait a few seconds and try again."; NSApp.activate(); a.runModal()
     }
 
-    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { if m.frameInfo.isMainFrame { close() } }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.host == "127.0.0.1", m.frameInfo.securityOrigin.port == 5050 else { return }
+        if m.name == "asfaMic" { m.body as? String == "start" ? ears.start() : ears.stop() } else { close() }
+    }
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) { loaded = true; if wanted { show() } }
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) {
         let x = e as NSError; if x.code == NSURLErrorCancelled || x.domain == "WebKitErrorDomain" { return }
