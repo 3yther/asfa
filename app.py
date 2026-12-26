@@ -276,10 +276,10 @@ def _crash(e):
 
 @app.context_processor
 def _template_values():
-    # The logo leads to the Cosmos menu when that is the chosen entrance, and to Command otherwise.
-    cosmos = db.get_entrance_theme(db.DEFAULT_USER_ID) == "cosmos"
+    # The logo leads to the chosen home screen, Cosmos or the Great Wave, and to Command otherwise.
+    page = {"cosmos": "cosmos_theme", "wave": "wave_theme"}.get(db.get_entrance_theme(db.DEFAULT_USER_ID))
     return {"csrf_token": session.get("csrf_token", ""), "nonce": _nonce(), "ui_theme": "cyberpunk",
-            "menu_url": url_for("cosmos_theme") if cosmos else "/",
+            "menu_url": url_for(page) if page else "/",
             "mail_url": os.environ.get("MAIL_URL", "https://mail.google.com/")}
 
 
@@ -486,6 +486,11 @@ def cosmos_theme():
     return render_template("cosmos.html", active="cosmos")
 
 
+@app.route("/wave-theme")
+def wave_theme():
+    return render_template("wave.html", active="wave")
+
+
 @app.route("/gym")
 def gym():
     return render_template("gym.html", active="gym", active_tab="gym")
@@ -580,8 +585,7 @@ def api_settings_notifications():
 
 
 # ── Settings: Display & Preferences ─────────────────────────────────────────────
-# Which entrance plays on login: 'none' | 'cosmos'. Cosmos plays
-# inline on /command itself.
+# Which home screen the logo opens: 'none' | 'cosmos' | 'wave'.
 
 @app.route("/api/settings/entrance-theme", methods=["GET", "POST"])
 def api_settings_entrance_theme():

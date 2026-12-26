@@ -62,7 +62,7 @@ def test_pages_only_run_asfas_own_scripts(c):
 
 
 @pytest.mark.parametrize("page", ["/", "/day", "/gym", "/gym/plan", "/gym/photos", "/nutrition", "/scout/roles", "/fragrances",
-                                  "/agents", "/mission-control", "/system", "/portfolio", "/cosmos-theme"])
+                                  "/agents", "/mission-control", "/system", "/portfolio", "/cosmos-theme", "/wave-theme"])
 def test_every_page_opens_and_loads_nothing_from_the_web(c, page):
     r = c.get(page, headers=HOST)
     assert r.status_code == 200

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#f6efdc"><title>ASFA // THE GREAT WAVE</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/wave-theme.css') }}">
+</head>
+<body>
+<canvas id="sea" aria-hidden="true" data-paint="{{ url_for('static', filename='img/wave.webp') }}" data-maps="{{ url_for('static', filename='img/wave-maps.webp') }}" data-paper="{{ url_for('static', filename='img/wave-paper.webp') }}"></canvas>
+<nav id="menu" aria-label="Primary">
+  <a href="/">Command</a>
+  <a href="/day">Day</a>
+  <a href="/gym">Gym</a>
+  <a href="/nutrition">Fuel</a>
+  <a href="/scout/roles">Scout</a>
+  <a href="/fragrances">Scents</a>
+  <a href="/agents">Agents</a>
+  <a href="/mission-control">Mission Control</a>
+  <a href="/system">System</a>
+  <a href="/portfolio">Portfolio</a>
+</nav>
+<a id="mail" href="{{ mail_url }}" target="_blank" rel="noopener">Email</a>
+<script src="{{ url_for('static', filename='js/wave.js') }}"></script>
+</body>
+</html>
