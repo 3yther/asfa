@@ -7,7 +7,7 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const C = h => new THREE.Color(h), ICE = C(0x8fdcf0), PAPER = C(0xf3eee2), GOLD = C(0xffc46b), RED = C(0xe5383b);
 // Both of Ronin's ways in end on this page's first frame, so with ?in=expand the core is already formed and waits, still, until
 // the desktop says it is on screen. Then your areas grow out of it. Ronin's web/src/mind.js mirrors core() and its shading.
-const landed = !still && new URLSearchParams(location.search).get('in') === 'expand'; let hold = landed;
+const landed = !still && new URLSearchParams(location.search).get('in') === 'expand'; let hold = landed, quiet = landed;   // quiet: only the brain, until you click
 if (landed) { document.body.classList.add('landing'); history.replaceState(null, '', location.pathname); }
 let seed = 20261225; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const ball = () => { for (;;) { const v = new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1); if (v.lengthSq() < 1) return v; } };
@@ -130,10 +130,10 @@ function arc(a, b, life, power) { const la = a.length(), lb = b.length(), da = a
 const near = (p, lo, hi) => { for (let i = 0; i < 60; i++) { const q = web.pts[Math.random() * web.pts.length | 0], d = q.p.distanceTo(p); if (d > lo && d < hi && q.p.length() > 1.15) return q; } return web.pts[0]; };
 function strike(big) { const a = near(new THREE.Vector3(), 1.15, 2.2), b = near(a.p, big ? .9 : .4, big ? 2.1 : 1.1); arc(a.p, b.p, .16 + Math.random() * (big ? .3 : .16), big ? 1 : .8); impulse(a, big ? 15 : 9); impulse(b, big ? 18 : 10); buzz = Math.min(1, buzz + (big ? .5 : .16)); }
 // Now and then a thought leaves the core for one of your areas, and that area answers.
-function reach(h, back) { const H = hubs[h]; if (!H || !live.fire) return; const a = near(H.p, 0, H.p.length() - .55), ends = back ? [H.p, a.p] : [a.p, H.p], bow = ball().multiplyScalar(.5), mid = ends[0].clone().lerp(ends[1], .5).add(bow), c = new THREE.QuadraticBezierCurve3(ends[0], mid, ends[1]); bolt(c.getPoints(SEG), .3 + Math.random() * .16, .34, .9); impulse(a, back ? 20 : 8);
+function reach(h, back) { const H = hubs[h]; if (!H || !live.fire || quiet) return; const a = near(H.p, 0, H.p.length() - .55), ends = back ? [H.p, a.p] : [a.p, H.p], bow = ball().multiplyScalar(.5), mid = ends[0].clone().lerp(ends[1], .5).add(bow), c = new THREE.QuadraticBezierCurve3(ends[0], mid, ends[1]); bolt(c.getPoints(SEG), .3 + Math.random() * .16, .34, .9); impulse(a, back ? 20 : 8);
   const t = U.uT.value; live.dots.forEach((o, i) => { if (o.a === h) live.fire.array[i] = t + (back ? 0 : .07) + o.p.distanceTo(H.p) * .22 + Math.random() * .05; }); live.fire.needsUpdate = true; buzz = Math.min(1, buzz + .3); }
 let buzz = 0, wait = .2, storm = 9, left = 0;
-function electric(dt) { if (still || U.uOpen.value < .95) return; wait -= dt; storm -= dt;
+function electric(dt) { if (still || (!quiet && U.uOpen.value < .95)) return; wait -= dt; storm -= dt;
   if (storm < 0) { left = 7 + Math.random() * 8 | 0; storm = 8 + Math.random() * 13; }
   if (wait < 0) { const r = Math.random(); if (left > 0) { left--; strike(r < .45); if (r > .72) reach(Math.random() * hubs.length | 0); wait = .03 + Math.random() * .13; } else { if (r < .55) impulse(web.pts[Math.random() * web.pts.length | 0], 8 + Math.random() * 9); else if (r < .85) strike(false); else if (r < .93) strike(true); else reach(Math.random() * hubs.length | 0, Math.random() < .5); wait = .1 - Math.log(1 - Math.random()) * .42; } }
   buzz *= Math.exp(-dt * 3.4); U.uBuzz.value = buzz; }
@@ -165,18 +165,18 @@ function size() { W = innerWidth; H0 = innerHeight; const r = Math.min(devicePix
 addEventListener('resize', size); size();
 canvas.addEventListener('pointerdown', e => { px = e.clientX; py = e.clientY; drag = { x: e.clientX, y: e.clientY, m: 0 }; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', e => { px = e.clientX; py = e.clientY; mx = px / W * 2 - 1; my = py / H0 * 2 - 1; if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; vs = dx * .0035; spin += vs; tilt = clamp(tilt + dy * .003, -.7, .7); });
-canvas.addEventListener('pointerup', () => { const click = drag && drag.m < 6; drag = null; if (!click) return; if (hot >= 0) return look(nodes[hot].h); under(); if (near2.length > 2) { if (!on) zapHere(); speak(); } else if (focus >= 0) look(-1); });
+canvas.addEventListener('pointerup', () => { const click = drag && drag.m < 6; drag = null; if (!click) return; if (quiet) return wake(); if (hot >= 0) return look(nodes[hot].h); under(); if (near2.length > 2) { if (!on) zapHere(); speak(); } else if (focus >= 0) look(-1); });
 canvas.addEventListener('pointerleave', () => { px = -9; });
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (on) { e.preventDefault(); cancel(); } else if (focus >= 0 && document.activeElement !== box) { e.preventDefault(); look(-1); } }, true);
 $('#sheet .x').onclick = () => look(-1);
 
-function pick() { let b = -1, bd = 17 * 17; if (px >= 0 && !drag) nodes.forEach((o, i) => { if (focus >= 0 && o.h !== focus) return; const [x, y] = at(o.p), d = (x - px) ** 2 + (y - py) ** 2; if (d < bd) { bd = d; b = i; } });
+function pick() { let b = -1, bd = 17 * 17; if (px >= 0 && !drag && !quiet) nodes.forEach((o, i) => { if (focus >= 0 && o.h !== focus) return; const [x, y] = at(o.p), d = (x - px) ** 2 + (y - py) ** 2; if (d < bd) { bd = d; b = i; } });
   if (b !== hot) { hot = b; U.uHot.value = b; const o = nodes[b]; tip.classList.toggle('on', b >= 0 && !o?.hub); if (o && !o.hub) { tip.firstElementChild.textContent = o.t; tip.lastElementChild.textContent = o.d; } }
   const c = hot >= 0 || want ? 'pointer' : ''; if (c !== canvas.style.cursor) canvas.style.cursor = c; $('#hint').classList.toggle('on', !!want && hot < 0 && !on && can && box.hidden && !say.className);
   if (hot >= 0) { const [x, y] = at(nodes[hot].p); tip.style.transform = `translate(${Math.min(x + 16, W - 300)}px,${y - 12}px)`; } }
 
 function step(dt) {
-  U.uT.value += dt; U.uIn.value = Math.min(1, U.uIn.value + dt / 2.1); U.uOpen.value = landed ? Math.min(1, U.uOpen.value + dt / 1.7) : U.uIn.value; electric(dt); play(dt); burn(dt); U.uDim.value += ((focus >= 0 ? 1 : 0) - U.uDim.value) * Math.min(1, dt * 5);
+  U.uT.value += dt; U.uIn.value = Math.min(1, U.uIn.value + dt / 2.1); U.uOpen.value = quiet ? 0 : landed ? Math.min(1, U.uOpen.value + dt / 1.7) : U.uIn.value; electric(dt); play(dt); burn(dt); U.uDim.value += ((focus >= 0 ? 1 : 0) - U.uDim.value) * Math.min(1, dt * 5);
   if (!drag) { vs *= Math.exp(-dt * 2.5); spin += vs + (still || focus >= 0 ? 0 : dt * .035 * Math.cos(U.uT.value * .11)); if (focus < 0) tilt += (.06 - tilt) * dt * .4; }
   mind.rotation.set(tilt, spin, 0); mind.updateMatrixWorld();
   dials.forEach((d, i) => { d.rotation.z += dt * (i ? -.03 : .045); d.material.opacity = .32 * U.uOpen.value * (1 - U.uDim.value * .8); });
@@ -186,7 +186,10 @@ function step(dt) {
   pick();
 }
 function frame(t) { requestAnimationFrame(frame); if (document.hidden) { last = t; return; } const dt = Math.min(.05, (t - last) / 1000); last = t; step(hold ? 0 : dt); gl.render(scene, cam); }
-function land() { if (!hold) return; hold = false; document.body.classList.add('landed'); }
+function land() { if (!hold) return; hold = false; setTimeout(() => quiet && $('#wake').classList.add('on'), 5000); }
+// You arrive to the brain and nothing else. The first click, or any key, sends a charge out to every area and the page comes up with it.
+function wake() { if (!quiet || hold) return; quiet = false; document.body.classList.add('landed'); $('#wake').remove(); under(); if (!zapHere()) strike(true); left = 8; wait = .06; hubs.forEach((_, i) => setTimeout(() => reach(i), 420 + i * 120)); }
+if (landed) { $('#wake').onclick = wake; addEventListener('keydown', e => { if (e.key !== 'Escape' && !e.metaKey && !e.ctrlKey && !e.altKey) wake(); }, true); } else $('#wake').remove();
 if (landed) { let n = 0; const i = setInterval(() => { if (!hold) clearInterval(i); else if (!document.hidden && ++n > 24) land(); }, 250); }   // opened by hand: don't wait for ever
 
 // ── the page around it ──

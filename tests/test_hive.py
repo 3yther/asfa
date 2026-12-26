@@ -142,3 +142,8 @@ def test_the_brain_is_the_microphone(client):
     """No bar at the bottom: the brain starts the mic, and the line to type on waits, hidden, until it is needed."""
     page = client.get("/").get_data(as_text=True)
     assert 'id="mic"' in page and re.search(r'<input id="ask"[^>]* hidden>', page)
+
+
+def test_you_arrive_to_the_brain_alone(client):
+    """The way in from the desktop waits for a click before the page comes up, and there is something to press if you don't know that."""
+    assert 'id="wake"' in client.get("/?in=expand").get_data(as_text=True)

@@ -30,3 +30,5 @@ body.hive::before,body.hive::after{display:none!important}
 @media (prefers-reduced-motion:reduce){.hive *{transition:none!important}}
 /* arriving from Ronin's expansion: only the mind is there, then the page comes up round it */
 .landing :is(nav,main){opacity:0}.landed :is(nav,main){opacity:1;transition:opacity .9s .35s}
+.landing:not(.landed) :is(nav,main,#names){visibility:hidden}.landing:not(.landed) #hive{cursor:pointer!important}
+#wake{all:unset;position:fixed;left:50%;bottom:7vh;transform:translateX(-50%);z-index:4;padding:10px 18px;font-size:16px;color:var(--soft);cursor:pointer;opacity:0;transition:opacity 1.4s}#wake.on,#wake:focus-visible{opacity:1}#wake:focus-visible{outline:2px solid var(--ice,#8fd8ff)}
