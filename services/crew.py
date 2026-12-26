@@ -167,7 +167,7 @@ def ghost():
     for r in _rows("SELECT date, food_name, calories, protein, carbs, fat FROM meals WHERE calories > 50 ORDER BY date DESC, id DESC"):
         est = 4 * float(r["protein"] or 0) + 4 * float(r["carbs"] or 0) + 9 * float(r["fat"] or 0)
         if float(r["calories"]) > 5000:
-            out.append(_f(f"{r['food_name']} is logged at {float(r['calories']):,.0f} calories", f"{_nice(r['date'])}, probably a typing slip. Its macros add up to {est:,.0f}", "act", "/nutrition"))
+            out.append(_f(f"{r['food_name']} is logged at {float(r['calories']):,.0f} calories", f"{_nice(r['date'])}, probably a typing slip. Its macros add up to {est:,.0f}", "act" if (_today() - _day(r["date"])).days <= 30 else "note", "/nutrition"))
         elif est and abs(est - float(r["calories"])) > max(150, .45 * float(r["calories"])):
             out.append(_f(f"{r['food_name']}: calories don't match its macros", f"{_nice(r['date'])}, {float(r['calories']):.0f} logged, macros add up to {est:.0f}", "note", "/nutrition"))
         if len(out) >= 7:
