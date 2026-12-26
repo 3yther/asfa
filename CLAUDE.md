@@ -122,6 +122,12 @@ for proactive reminders and daily summaries.
   whoever is due. None may need an API key. Reports live in the `kv` store as `crew:<id>`.
 - `services/scent_images.py` finds bottle pictures (SerpAPI Google Images) and only downloads from its own saved results.
 
+## The desktop (`desktop/`)
+Ronin, the macOS desktop, joined from `github.com/3yther/ronin` with its history. The working copy on the Mac is still
+`~/Amir/Projects/Ronin`; push there first, then bring it across with
+`git subtree pull --prefix=desktop https://github.com/3yther/ronin.git main`. Don't edit `desktop/` directly.
+It opens ASFA at `127.0.0.1:5050` and shows `/api/morning` (`services/morning.py`) from 05:00 to 12:00.
+
 ## What's Not Built Yet
 - **Email briefing** — SMTP daily-summary email path exists in config but the
   email delivery is not fully wired; summaries currently go to Telegram + the
