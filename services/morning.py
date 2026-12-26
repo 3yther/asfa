@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 
 import database as db
 from services import crew
-from services.hive import _nice, _open_roles
+from services.hive import _nice, fresh_roles, my_steps
 
 logger = logging.getLogger("asfa.morning")
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -17,7 +17,7 @@ def _when(day, today):
 
 
 def roles(today):
-    rows = _open_roles(today.isoformat())
+    rows = fresh_roles(today.isoformat())
     soon = [r for r in rows if r["closing_date"] and crew._day(r["closing_date"]) <= today + timedelta(days=6)]
     if not soon:
         return None
@@ -27,6 +27,12 @@ def roles(today):
     if len(soon) == 1:
         return {"t": f"{name} closes {when}", "d": first["title"], "page": "/scout/roles", "hot": hot}
     return {"t": f"{len(soon)} roles close this week", "d": f"{name} is first, {when}", "page": "/scout/roles", "hot": hot}
+
+
+def mine(today):
+    """The next thing one of your own applications needs from you."""
+    s = next(iter(my_steps(today.isoformat(), 14)), None)
+    return s and {"t": f"{s['company']}: {s['step']}", "d": s["when"][:1].upper() + s["when"][1:], "page": "/scout/roles#tracker", "hot": s["left"] <= 1}
 
 
 def gym(today):
@@ -69,7 +75,7 @@ def found(_today):
 def summary(today=None):
     today = today or datetime.strptime(db.today_str(), "%Y-%m-%d").date()
     lines = []
-    for part in (roles, gym, found):
+    for part in (mine, roles, gym, found):
         try:
             x = part(today)
         except Exception as e:      # one part failing must not cost the rest

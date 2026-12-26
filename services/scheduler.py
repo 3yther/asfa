@@ -70,7 +70,7 @@ def reflection_prompt():
 @job("reminders", "supplements")
 def supplement_reminder():
     taken = db.get_supplements_today(db.today_str())
-    missing = [label for key, label in db.SUPPLEMENTS if key not in taken]
+    missing = [label for key, label in db.supplements() if key not in taken]
     if missing:
         alerts.tell(f"Still to take today: {', '.join(missing).lower()}.", "supplement")
 

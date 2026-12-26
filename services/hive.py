@@ -3,6 +3,7 @@ every point is something really logged. An area with nothing in it is left out,
 so the picture never shows a connection that isn't there.
 """
 import logging
+import re
 from datetime import datetime, timedelta
 
 import database as db
@@ -33,8 +34,11 @@ def _train(today):
     rows = _rows("SELECT e.name, COUNT(*) AS n, MAX(g.weight_kg) AS best, MAX(s.date) AS last "
                  "FROM gym_sets g JOIN gym_exercises e ON e.id = g.exercise_id "
                  "JOIN gym_sessions s ON s.id = g.session_id GROUP BY e.name ORDER BY n DESC")
-    if not rows:
-        return None
+    if not rows:        # nothing lifted yet: show what the week holds, so there is something to start on
+        plan = _rows("SELECT e.name, COUNT(*) AS n FROM gym_routine_exercises r JOIN gym_exercises e ON e.id = r.exercise_id "
+                     "GROUP BY e.name ORDER BY n DESC, e.name")
+        return {"stat": "0", "label": "sessions so far",
+                "nodes": [{"t": r["name"], "d": "in your week, not logged yet", "w": r["n"], "fresh": False} for r in plan]} if plan else None
     last = max(str(r["last"]) for r in rows)
     count = _rows("SELECT COUNT(*) AS n FROM gym_sessions")[0]["n"]
     return {"stat": str(count), "label": "sessions, last " + _ago(last, today),
@@ -85,6 +89,44 @@ def _open_roles(today):
     return sorted(live, key=lambda r: str(r["closing_date"] or "9999"))
 
 
+def _firm(name):
+    """A company's name without the parts every list spells differently: "E.ON UK PLC" and "E.ON UK" are the same."""
+    s = re.sub(r"\(.*?\)", " ", str(name or "").casefold()).replace(".", "")
+    return re.sub(r"\b(plc|ltd|limited|llp|uk|group|international|the)\b", " ", re.sub(r"[^a-z0-9]+", " ", s)).split()
+
+
+def _same_firm(a, b):
+    a, b = _firm(a), _firm(b)
+    return bool(a and b) and (a[:len(b)] == b or b[:len(a)] == a)
+
+
+GOING = ("applied", "online_assessment", "video_interview", "assessment_centre", "offer")
+
+
+def fresh_roles(today):
+    """Open roles worth a nudge: the ones on your list first, and none from anywhere you've already applied."""
+    mine = db.get_scout_programmes(with_stage_only=True)
+    done = [p["company"] for p in mine if p["stage"] not in ("saved", "interested")]
+    want = [p["company"] for p in mine if p["stage"] == "interested"]
+    rows = [r for r in _open_roles(today) if not any(_same_firm(r["company"], c) for c in done)]
+    return sorted(rows, key=lambda r: not any(_same_firm(r["company"], c) for c in want))      # each half stays in closing order
+
+
+def my_steps(today, within=45):
+    """What your own applications are waiting on you for, from the next step and date in the tracker."""
+    t, out = datetime.strptime(today, "%Y-%m-%d").date(), []
+    for p in db.get_scout_programmes(with_stage_only=True):
+        try:
+            left = (datetime.strptime(str(p["next_step_date"])[:10], "%Y-%m-%d").date() - t).days
+        except ValueError:
+            continue
+        if p["stage"] in GOING + ("interested",) and p["next_step"] and 0 <= left <= within:
+            step = re.split(r"[,;(.]| by \d", p["next_step"])[0].strip()
+            out.append({"company": re.sub(r"\s*\(.*?\)", "", p["company"]), "step": step[:1].lower() + step[1:], "left": left,
+                        "when": "today" if left == 0 else "tomorrow" if left == 1 else "by " + _nice(p["next_step_date"])})
+    return sorted(out, key=lambda x: x["left"])
+
+
 def _scout(today):
     live = _open_roles(today)
     if not live:
@@ -129,16 +171,17 @@ AREAS = [("train", "Training", "/gym", _train), ("fuel", "Fuel", "/nutrition", _
 
 def _next(today, areas):
     """What is worth doing now, from facts alone. Most urgent first."""
-    out = []
     t = datetime.strptime(today, "%Y-%m-%d").date()
-    for r in _open_roles(today):
+    own = [{"t": f"{s['company']}: {s['step']}, {s['when']}", "page": "/scout/roles#tracker", "hot": s["left"] <= 3} for s in my_steps(today)[:2]]
+    out = []
+    for r in fresh_roles(today):
         if not r["closing_date"]:
             continue
         left = (datetime.strptime(str(r["closing_date"])[:10], "%Y-%m-%d").date() - t).days
         if left <= 14:
             when = "today" if left == 0 else "tomorrow" if left == 1 else f"in {left} days"
             out.append({"t": f"{r['company'] or r['title']} closes {when}", "page": "/scout/roles", "hot": left <= 3})
-    out = out[:3]
+    out = own + out[:3 - len(own)]
     if "recover" in areas and not db.get_sleep(today):
         out.append({"t": "Last night's sleep isn't logged", "fill": "slept 7.5h 4/5"})
     last = _rows("SELECT MAX(date) AS d FROM gym_sessions")[0]["d"]

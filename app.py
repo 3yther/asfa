@@ -2461,7 +2461,7 @@ def api_update_goal(goal_id):
 def _supplements_status():
     taken = db.get_supplements_today(_today())
     items = [{"name": key, "label": label, "taken": key in taken, "taken_at": taken.get(key)}
-             for key, label in db.SUPPLEMENTS]
+             for key, label in db.supplements()]
     streak = 0
     try:
         streak = db.get_supplements_streak()
@@ -2469,8 +2469,8 @@ def _supplements_status():
         pass
     # Count only supplements still on the canonical list: a retired one (omega-3)
     # may already be logged for today, and counting it would show "3 of 2".
-    taken_count = sum(1 for key, _ in db.SUPPLEMENTS if key in taken)
-    return {"items": items, "taken_count": taken_count, "total": len(db.SUPPLEMENTS),
+    taken_count = sum(1 for key, _ in db.supplements() if key in taken)
+    return {"items": items, "taken_count": taken_count, "total": len(db.supplements()),
             "streak": streak}
 
 
@@ -2481,9 +2481,9 @@ def api_supplements():
     if request.method == "POST":
         d = _body()
         name = (d.get("name") or "").lower()
-        if name not in {k for k, _ in db.SUPPLEMENTS}:
+        if name not in {k for k, _ in db.supplements()}:
             return jsonify({"error": "unknown supplement",
-                            "valid": [k for k, _ in db.SUPPLEMENTS]}), 400
+                            "valid": [k for k, _ in db.supplements()]}), 400
         if d.get("taken", True):
             # One log per supplement per day.
             if name not in db.get_supplements_today(_today()):

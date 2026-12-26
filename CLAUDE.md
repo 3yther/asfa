@@ -4,7 +4,7 @@ ASFA is Amir's personal OS: one Flask app on his own Mac (`127.0.0.1:5050`, laun
 
 ## Rules
 - **Nothing personal in the repo.** No secrets, addresses, weights, health details or real screenshots. Personal values come from `.env`. Screenshots use `scripts/demo_data.py`. Run a secret scan before every push.
-- **Never delete his data.** Migrations only add. A feature that goes keeps its tables and rows. Scout clears only roles he never touched.
+- **Never delete his data.** Migrations only add. The `kept_*` tables are his logs from before day one: leave them. A feature that goes keeps its tables and rows. Scout clears only roles he never touched.
 - **The two trading bots are frozen.** Don't touch them or read their services.
 - **No paid services, no cloud, no sign-in.** Every page and agent must work with an empty `.env`.
 - He merges; open a pull request and leave it.

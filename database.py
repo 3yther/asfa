@@ -144,6 +144,15 @@ SUPPLEMENTS = [
 ]
 
 
+def supplements() -> list:
+    """The ones being taken now. All of SUPPLEMENTS, unless a list of keys has been saved; an empty list means none."""
+    try:
+        chosen = json.loads(kv_get("supplements") or "null")
+    except ValueError:
+        chosen = None
+    return SUPPLEMENTS if chosen is None else [s for s in SUPPLEMENTS if s[0] in chosen]
+
+
 @contextmanager
 def get_db():
     if USE_POSTGRES:
@@ -988,7 +997,9 @@ def get_supplements_streak():
     """Consecutive days where ALL supplements were taken. Today counts once
     complete, but a still-pending today won't break the streak."""
     _ensure_supplements_table()
-    keys = [k for k, _ in SUPPLEMENTS]
+    keys = [k for k, _ in supplements()]
+    if not keys:
+        return 0
     with get_db() as conn:
         cur = conn.cursor()
         ph = "%s" if USE_POSTGRES else "?"
@@ -1000,7 +1011,7 @@ def get_supplements_streak():
             f"FROM supplements_log WHERE supplement_name IN ({','.join([ph] * len(keys))}) "
             "GROUP BY substr(taken_at,1,10)", keys)
         rows = cur.fetchall()
-    total = len(SUPPLEMENTS)
+    total = len(keys)
     complete = {r["d"] for r in rows if (r["n"] or 0) >= total}
     return _streak_from_complete(complete, date.today())
 

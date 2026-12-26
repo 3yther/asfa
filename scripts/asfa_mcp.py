@@ -185,6 +185,34 @@ def move_scout_job(job_id: int, stage: str, token: str = "") -> dict:
     return {"ok": True, "id": job_id, "stage": stage}
 
 
+@mcp.tool()
+def get_applications(stage: str = "") -> list:
+    """Your apprenticeship applications from the tracker: stage, next step and its date. Leave stage empty for all of them.
+    Stages: interested, applied, online_assessment, video_interview, assessment_centre, offer, rejected, withdrawn."""
+    return [{k: p.get(k) for k in ("id", "company", "programme", "stage", "next_step", "next_step_date", "deadline", "applied_date")}
+            for p in db.get_scout_programmes(stage=stage or None, with_stage_only=True)]
+
+
+@mcp.tool()
+def update_application(id: int, stage: str = "", next_step: str = "", next_step_date: str = "", token: str = "") -> dict:
+    """Move one of the applications from get_applications, or set what it needs next. next_step_date is YYYY-MM-DD, or "none"
+    to clear it; next_step "none" clears that too. Anything left empty stays as it is."""
+    if not _check_token(token):
+        return {"ok": False, "error": "unauthorized — pass a valid write token"}
+    if stage and stage not in db.SCOUT_STAGES:
+        return {"ok": False, "error": f"stage must be one of {', '.join(db.SCOUT_STAGES)}"}
+    if next_step_date and next_step_date != "none":
+        try:
+            next_step_date = date.fromisoformat(next_step_date).isoformat()
+        except ValueError:
+            return {"ok": False, "error": "next_step_date must be YYYY-MM-DD"}
+    new = {k: "" if v == "none" else v for k, v in (("next_step", next_step), ("next_step_date", next_step_date)) if v}
+    if not stage and not new:
+        return {"ok": False, "error": "say what to change"}
+    ok = db.set_scout_programme_stage(int(id), stage or None, **new)
+    return {"ok": True, "id": id, "stage": stage or "unchanged", **new} if ok else {"ok": False, "error": f"no application with id {id}"}
+
+
 # ── Daily logging: "tell Claude, ASFA is updated" ────────────────────────────
 # Every write returns the row id(s), so delete_entry can undo it.
 

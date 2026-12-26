@@ -37,6 +37,7 @@ import argparse
 import os
 import sys
 from collections import Counter
+from datetime import datetime, time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -102,6 +103,8 @@ def _cell(value):
         return ""
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
+    if isinstance(value, datetime):
+        return value.date().isoformat() if value.time() == time() else value.isoformat(sep=" ", timespec="minutes")
     return str(value).strip()
 
 
@@ -272,6 +275,8 @@ def read_applications(workbook, stats):
                                ("notes", "notes")):
             if header in d:
                 fields[column] = _cell(d[header])
+        if (fields.get("next_step") or "").casefold() == "none":
+            fields["next_step"] = ""
         # "Stage Reached" is free text the user wrote; it goes into the private
         # notes rather than being guessed at as a stage.
         reached = _cell(d.get("stage reached"))

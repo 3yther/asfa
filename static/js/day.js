@@ -11,6 +11,7 @@
 
   const supps = () => fill("#supps", async () => {
     const d = await api("/api/supplements");
+    $("#supps").parentElement.hidden = !d.items.length;
     return [...d.items.map((s) => h(s.taken ? "label.tick.done" : "label.tick", {}, h("input", { type: "checkbox", checked: s.taken, onchange: (e) => api("/api/supplements", { name: s.name, taken: e.target.checked }).then(supps).catch((x) => { oops(x); supps(); }) }), h("span", {}, s.label))),
       d.streak > 1 && h("p.soft", {}, `${d.streak} days in a row.`)];
   });
