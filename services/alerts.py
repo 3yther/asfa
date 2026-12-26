@@ -1,145 +1,103 @@
-"""Multi-channel proactive notifications.
+"""One place that tells you things.
 
-`send_alert()` fans a message out to every configured channel — always the
-in-app bell, plus Telegram / Discord / email when their env vars are set. Each
-channel is independent and failures are swallowed so one dead channel can't
-break the others or the scheduler.
-
-Env vars (all optional):
-  DISCORD_WEBHOOK_URL
-  SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SUMMARY_EMAIL_TO, SUMMARY_EMAIL_FROM
+`tell()` always keeps the message, where Command shows it until you clear it. Outside quiet hours it can also show a Mac
+notification (switched on in System), and send it to Telegram when a token is set. One channel failing never stops the
+others, or the job that called.
 """
 import logging
 import os
 import smtplib
+import subprocess
+import sys
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
 import requests
 
 import database as db
-from services import telegram_bot
 
 logger = logging.getLogger("asfa.alerts")
 
 
-def _send_discord(message: str):
-    url = os.environ.get("DISCORD_WEBHOOK_URL", "")
-    if not url:
+def tell(message: str, kind: str = "info"):
+    try:
+        db.add_notification(message, kind)
+    except Exception as e:
+        logger.error("couldn't keep the message: %s", e)
+    try:
+        prefs = db.get_notification_prefs()
+        if db.is_within_quiet_hours(prefs):
+            return
+    except Exception as e:
+        logger.error("notification settings unreadable: %s", e)
+        return
+    if prefs.get("mac_notifications"):
+        _mac(message)
+    if prefs.get("telegram_notifications"):
+        send_telegram(message)
+
+
+def _mac(message: str):
+    """The words are passed as an argument, never built into the script, so nothing in them can run."""
+    if sys.platform != "darwin":
         return
     try:
-        requests.post(url, json={"content": message[:1900]}, timeout=8)
+        subprocess.run(["osascript", "-e", "on run argv", "-e", 'display notification (item 1 of argv) with title "ASFA"',
+                        "-e", "end run", message[:240]], capture_output=True, timeout=10)
     except Exception as e:
-        logger.warning("Discord send failed: %s", e)
+        logger.warning("Mac notification failed: %s", e)
 
 
-def email_configured() -> bool:
-    return bool(os.environ.get("SMTP_HOST") and os.environ.get("SUMMARY_EMAIL_TO"))
+def telegram_configured() -> bool:
+    return bool(os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID"))
+
+
+def send_telegram(message: str) -> bool:
+    """Send only. The address holds the token, so errors are logged by type and never with the address."""
+    if not telegram_configured():
+        return False
+    try:
+        r = requests.post(f"https://api.telegram.org/bot{os.environ['TELEGRAM_BOT_TOKEN']}/sendMessage",
+                          json={"chat_id": os.environ["TELEGRAM_CHAT_ID"], "text": message[:4000]}, timeout=10)
+        if not r.ok:
+            logger.warning("Telegram refused the message: %s", r.status_code)
+        return r.ok
+    except requests.RequestException as e:
+        logger.warning("Telegram send failed: %s", type(e).__name__)
+        return False
 
 
 def smtp_configured() -> bool:
-    """SMTP alone, without requiring SUMMARY_EMAIL_TO. Senders that carry their
-    own recipient (e.g. the weekly CSV export) check this instead."""
     return bool(os.environ.get("SMTP_HOST"))
 
 
-def _smtp_send(msg, from_addr: str, to_addr: str) -> bool:
-    """Open an SMTP session, STARTTLS + auth where available, send. Returns
-    True on success; logs and returns False on any failure."""
-    host = os.environ["SMTP_HOST"]
-    port = int(os.environ.get("SMTP_PORT", 587))
+def send_email_with_attachments(subject: str, body: str, attachments, to_addr: str = None) -> bool:
+    """Email files, for the weekly export. `attachments` is (filename, text) pairs. Returns True once it is sent."""
     user = os.environ.get("SMTP_USER", "")
-    password = os.environ.get("SMTP_PASSWORD", "")
+    to_addr = to_addr or os.environ.get("SUMMARY_EMAIL_TO", "")
+    if not smtp_configured() or not to_addr:
+        return False
+    from_addr = os.environ.get("SUMMARY_EMAIL_FROM", user or to_addr)
+    msg = MIMEMultipart()
+    msg["Subject"], msg["From"], msg["To"] = subject, from_addr, to_addr
+    msg.attach(MIMEText(body, "plain", "utf-8"))
+    for filename, content in attachments:
+        part = MIMEText(content, "csv", "utf-8")
+        part.add_header("Content-Disposition", "attachment", filename=filename)
+        msg.attach(part)
     try:
-        with smtplib.SMTP(host, port, timeout=30) as server:
+        with smtplib.SMTP(os.environ["SMTP_HOST"], int(os.environ.get("SMTP_PORT", 587)), timeout=30) as server:
             server.ehlo()
             try:
                 server.starttls()
                 server.ehlo()
-            except smtplib.SMTPException:
-                pass  # server without STARTTLS (e.g. local relay)
-            if user and password:
-                server.login(user, password)
+            except smtplib.SMTPNotSupportedError:
+                if user:          # never send a password in the clear
+                    raise
+            if user and os.environ.get("SMTP_PASSWORD"):
+                server.login(user, os.environ["SMTP_PASSWORD"])
             server.sendmail(from_addr, [to_addr], msg.as_string())
         return True
     except Exception as e:
         logger.warning("Email send failed: %s", e)
         return False
-
-
-def send_email_with_attachments(subject: str, body: str, attachments,
-                                to_addr: str = None) -> bool:
-    """Send a plain-text email with file attachments.
-
-    `attachments` is a sequence of (filename, text) pairs; each is attached as
-    UTF-8 text/csv. Returns True on success.
-    """
-    if not smtp_configured():
-        return False
-    user = os.environ.get("SMTP_USER", "")
-    to_addr = to_addr or os.environ.get("SUMMARY_EMAIL_TO", "")
-    if not to_addr:
-        logger.warning("No recipient for %r; skipping send.", subject)
-        return False
-    from_addr = os.environ.get("SUMMARY_EMAIL_FROM", user or to_addr)
-
-    msg = MIMEMultipart()
-    msg["Subject"] = subject
-    msg["From"] = from_addr
-    msg["To"] = to_addr
-    msg.attach(MIMEText(body, "plain", "utf-8"))
-    for filename, content in attachments:
-        # text/csv (not application/csv) so mail clients offer an inline preview.
-        part = MIMEText(content, "csv", "utf-8")
-        part.add_header("Content-Disposition", "attachment", filename=filename)
-        msg.attach(part)
-    return _smtp_send(msg, from_addr, to_addr)
-
-
-def send_email(subject: str, body: str) -> bool:
-    """Send a plain-text email via SMTP. Returns True on success."""
-    if not email_configured():
-        return False
-    user = os.environ.get("SMTP_USER", "")
-    to_addr = os.environ["SUMMARY_EMAIL_TO"]
-    from_addr = os.environ.get("SUMMARY_EMAIL_FROM", user or to_addr)
-    msg = MIMEText(body, "plain", "utf-8")
-    msg["Subject"] = subject
-    msg["From"] = from_addr
-    msg["To"] = to_addr
-    return _smtp_send(msg, from_addr, to_addr)
-
-
-def _telegram_enabled() -> bool:
-    """Respect the Settings → Notifications Telegram toggle. Fails OPEN (True) on
-    any lookup error so a DB hiccup can't silently mute every alert channel."""
-    try:
-        return bool(db.get_notification_prefs().get("telegram_notifications", True))
-    except Exception:
-        return True
-
-
-def send_alert(message: str, kind: str = "alert", subject: str = None,
-               email: bool = False):
-    """Fan a message out to all configured channels.
-
-    in-app bell always records the message (nothing is ever lost from the bell);
-    Telegram is sent unless the user turned it off in Settings; Discord if a
-    webhook is set; email only when `email=True` and SMTP is configured (used for
-    the daily summary).
-    """
-    try:
-        db.add_notification(message, kind)
-    except Exception as e:
-        logger.error("notification store failed: %s", e)
-
-    if _telegram_enabled():
-        try:
-            telegram_bot.send_message(message)
-        except Exception as e:
-            logger.warning("Telegram send failed: %s", e)
-
-    _send_discord(message)
-
-    if email:
-        send_email(subject or "ASFA Alert", message)

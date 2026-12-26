@@ -80,12 +80,6 @@ def api_exercises():
     return jsonify(result)
 
 
-@exercises_bp.route("/api/exercises/facets")
-def api_exercise_facets():
-    """Distinct categories / equipment / difficulties for the filter sidebar."""
-    return jsonify(db.get_exercise_facets())
-
-
 @exercises_bp.route("/api/exercises/<ex_id>")
 def api_exercise(ex_id):
     ex = db.get_exercise_by_id(ex_id)

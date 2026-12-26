@@ -141,9 +141,9 @@ def test_9_undersleep_alert_fires():
     """predictive_alerts' 0 < avg < 6 guard was dead while avg was pinned at 0."""
     from services import insights
     fired = insights.predictive_alerts({"sleep": {"recent_avg_h": 5.2}})
-    assert any("Sleep averaging" in a["message"] for a in fired), fired
+    assert any("Sleep is averaging" in a["message"] for a in fired), fired
     # And stays quiet on a healthy average.
-    assert not any("Sleep averaging" in a["message"]
+    assert not any("Sleep is averaging" in a["message"]
                    for a in insights.predictive_alerts({"sleep": {"recent_avg_h": 7.5}}))
     print("  9. under-sleep alert fires at 5.2h, silent at 7.5h  OK")
 

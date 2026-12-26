@@ -1,0 +1,27 @@
+/* Day, System, the error page and Scout's newer tabs. Colours and type come from after.css. */
+.page{max-width:min(1240px,94vw);margin:0 auto 0 3.2vw;padding:clamp(74px,calc(44px + 5.4vh),104px) 0 110px}
+@media (min-width:1900px){.page{max-width:1440px}}
+.page .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0 56px;align-items:start}
+.page section{border-top:1px solid var(--rule);padding:20px 0 40px;min-width:0}.page section h2{margin:0 0 14px}
+.soft{color:var(--soft);font-size:16px;line-height:1.5;margin:0 0 12px}.soft:last-child{margin-bottom:0}
+.list{list-style:none;margin:0;padding:0}.list li{display:flex;align-items:baseline;gap:14px;padding:11px 0;border-bottom:1px solid rgba(143,220,240,.1);font-size:16px;line-height:1.4}.list li>span:first-of-type{flex:1;min-width:0;overflow-wrap:anywhere}.list li small{color:var(--soft);font-size:15px;white-space:nowrap}
+.list li small.under{display:block;white-space:normal}
+.tick{display:flex;align-items:center;gap:14px;min-height:44px;font-size:17px;cursor:pointer}.tick input{flex:none;width:21px;height:21px;margin:0;accent-color:var(--red2)}.tick small{color:var(--soft);font-size:15px;margin-left:auto}.tick.done span{color:var(--soft)}
+:is(.page,.sr-more) form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:16px}:is(.page,.sr-more) form label,.field{display:grid;gap:5px;flex:1 1 130px;font-size:15px;color:var(--soft);min-width:0}:is(.page,.sr-more) :is(input:not([type=checkbox]),select,textarea){box-sizing:border-box;width:100%;min-height:42px;padding:9px 10px}:is(.page,.sr-more) textarea{resize:vertical;min-height:70px;line-height:1.45}
+:is(.page,.sr-more) .go,:is(.page,.sr-more) .quiet{all:unset;box-sizing:border-box;cursor:pointer;min-height:42px;padding:9px 20px;border-radius:3px;font-size:16px;text-align:center}:is(.page,.sr-more) .go{background:var(--paper);color:#0a0f15}:is(.page,.sr-more) .go:hover{background:#fff}:is(.page,.sr-more) .quiet{box-shadow:inset 0 0 0 1px rgba(143,220,240,.34);color:var(--ice)}:is(.page,.sr-more) .quiet:hover{color:var(--paper);box-shadow:inset 0 0 0 1px var(--paper)}:is(.page,.sr-more) :is(.go,.quiet):disabled{opacity:.45;cursor:default}
+.link{all:unset;cursor:pointer;color:var(--ice);font-size:15.5px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(143,220,240,.4);min-height:24px}.link:hover{color:var(--paper)}
+:is(.page,.sr-more) :is(.go,.quiet,.link,.tick input):focus-visible{outline:2px solid var(--ice);outline-offset:3px}
+.big{font:400 clamp(44px,4.4vw,66px)/1.05 Yuji,serif;color:var(--paper);margin:0;font-variant-numeric:tabular-nums}.row{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin-top:16px}
+.bar{height:6px;background:rgba(143,220,240,.12);border-radius:3px;margin:8px 0 2px}.bar i{display:block;height:100%;background:var(--ice);border-radius:3px;transition:width .4s}
+.goal{padding:13px 0;border-bottom:1px solid rgba(143,220,240,.1)}.goal header{display:flex;gap:14px;align-items:baseline;font-size:17px}.goal header b{font-weight:500;flex:1;min-width:0;overflow-wrap:anywhere}.goal input[type=range]{width:100%;min-height:28px;padding:0!important;accent-color:var(--ice);background:none!important;border:0!important}
+.score{display:flex;gap:4px;flex-wrap:wrap}.score label{all:unset;cursor:pointer;position:relative}.score input{position:absolute;opacity:0;inset:0;width:100%;min-height:0;margin:0;cursor:pointer}.score span{display:grid;place-items:center;width:38px;height:42px;font:400 21px/1 Yuji,serif;color:var(--soft);border-bottom:3px solid transparent}.score label:hover span{color:var(--paper)}.score input:checked+span{color:var(--paper);border-color:var(--red2)}.score input:focus-visible+span{outline:2px solid var(--ice)}
+#say-line{position:fixed;left:50%;bottom:28px;translate:-50% 14px;z-index:60;margin:0;padding:12px 22px;max-width:min(560px,88vw);background:#0f1922;color:var(--paper);font-size:16px;border-radius:3px;box-shadow:0 10px 34px rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .25s,translate .25s}#say-line.on{opacity:1;translate:-50% 0}#say-line.bad{box-shadow:inset 3px 0 0 var(--red2),0 10px 34px rgba(0,0,0,.6)}
+.tablewrap{overflow-x:auto}.page table,.plain{border-collapse:collapse;width:100%;font-size:16px}.plain th{text-align:left;font-weight:400;color:var(--soft);font-size:15px}.plain :is(th,td){padding:11px 18px 11px 0;border-bottom:1px solid rgba(143,220,240,.12);vertical-align:top}.plain a{color:var(--ice)}
+.key{display:block;word-break:break-all;background:rgba(143,220,240,.07);padding:12px;margin:10px 0;font:15px/1.5 ui-monospace,Menlo,monospace;-webkit-user-select:all;user-select:all}
+.lost{min-height:78vh;display:grid;align-content:center;justify-items:start;gap:14px}.lost p{font-size:18px;color:var(--soft);margin:0}.lost .big{font-size:clamp(70px,11vw,150px)}
+@media (prefers-reduced-motion:reduce){.page *,#say-line{transition:none!important}}
+
+/* Scout's Part-time, Employers and Applications */
+.sr-more h2{font:400 25px/1.25 Yuji,serif;color:var(--paper);margin:44px 0 12px}.sr-more>:is(div,form){max-width:980px}
+.jobs li{align-items:flex-start}.jobs a{color:var(--paper);text-decoration:none;font-size:17px}.jobs a:hover{color:var(--ice);text-decoration:underline;text-underline-offset:4px}.jobs small.under{margin-top:3px}
+.list select{width:auto!important;min-height:36px!important;padding:5px 8px!important}

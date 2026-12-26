@@ -69,10 +69,11 @@
 
   // ══ TABS ════════════════════════════════════════════════════════════════
 
-  const SCREENS = ["find", "upcoming", "tracker", "alerts"];
+  const SCREENS = ["find", "upcoming", "tracker", "parttime", "employers", "alerts"];
   const LOADERS = {
     find: loadRoles, upcoming: loadUpcoming,
-    tracker: loadTracker, alerts: loadAlerts,
+    tracker: () => { loadTracker(); window.ScoutMore.applications(); },
+    parttime: () => window.ScoutMore.partTime(), employers: () => window.ScoutMore.employers(), alerts: loadAlerts,
   };
 
   function showScreen(name, push) {

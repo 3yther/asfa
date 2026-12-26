@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>{% with title = status %}{% include "_head.html" %}{% endwith %}</head>
+<body>
+{% if status != 403 %}{% include "nav.html" with context %}{% endif %}
+<main class="page lost"><p class="big">{{ status }}</p><p>{{ message }}</p>{% if status != 403 %}<a class="link" href="/">Back to Command</a>{% endif %}</main>
+</body>
+</html>

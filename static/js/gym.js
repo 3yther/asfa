@@ -174,10 +174,11 @@ function killChart(name) { if (CHARTS[name]) { CHARTS[name].destroy(); delete CH
 
 /* ── 1. Tab routing ───────────────────────────────────────────────────── */
 const loaded = {};
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) switchTab(b.dataset.go); });
+
 function switchTab(name) {
   $$(".gym-subtab").forEach(b => b.classList.toggle("active", b.dataset.subtab === name));
   $$(".gym-panel").forEach(p => p.classList.toggle("active", p.dataset.panel === name));
-  if (window.SoundFX) try { SoundFX.play && SoundFX.play("tab"); } catch (e) {}
   if (LOADERS[name]) LOADERS[name]();       // (re)load each visit for freshness
   location.hash = name;
 }
@@ -276,12 +277,12 @@ function renderWorkoutBodyweight(rephno) {
     el.innerHTML = `<span class="wbw-label">BODYWEIGHT</span>
       <span class="wbw-val">${fmtKg(rephno.weight_kg)}kg</span>
       <span class="wbw-meta">${src} · ${esc(fmtWeighDate(rephno.date_scanned))}</span>
-      <button class="wbw-link" type="button" onclick="switchTab('progress')">Log weight ▶</button>`;
+      <button class="wbw-link" type="button" data-go="progress">Log weight ▶</button>`;
   } else {
     el.innerHTML = `<span class="wbw-label">BODYWEIGHT</span>
       <span class="wbw-val">—</span>
       <span class="wbw-meta">no weigh-in yet</span>
-      <button class="wbw-link" type="button" onclick="switchTab('progress')">Sync Rephno ▶</button>`;
+      <button class="wbw-link" type="button" data-go="progress">Log weight ▶</button>`;
   }
 }
 
@@ -1499,7 +1500,6 @@ async function completeSet(ex, idx, row, card) {
       isPr: res.is_pr, oneRm: res.one_rep_max };
     saveLS();
     row.classList.add("done");
-    if (window.SoundFX) try { SoundFX.play && SoundFX.play("confirm"); } catch(e) {}
     if (res.is_pr && !cardio) {
       ex._pr = { weight_kg: weight, reps, one_rep_max: res.one_rep_max };
       firePR(ex, weight, reps, res.one_rep_max);

@@ -135,7 +135,6 @@ READ_HELPERS = [
     ("scout_details_needing_fetch",
      lambda: db.scout_details_needing_fetch(limit=5)),
     ("scout_detail_candidate", lambda: db.scout_detail_candidate("VAC1")),
-    ("count_scout_job_details", lambda: db.count_scout_job_details()),
     ("get_scout_programmes", lambda: db.get_scout_programmes()),
     ("get_scout_programme_companies",
      lambda: db.get_scout_programme_companies()),
@@ -222,14 +221,6 @@ def test_count_scout_programmes_returns_real_counts_on_the_postgres_path(pg_like
     assert counts["total"] == 1
     assert counts["by_stage"]["applied"] == 1
     assert counts["edited_in_scout"] == 1
-
-
-def test_count_scout_job_details_returns_real_counts(pg_like):
-    """The other chained pair the report named."""
-    _seed(pg_like)
-    counts = db.count_scout_job_details()
-    assert counts["total"] == 1
-    assert counts["by_status"]["ok"] == 1
 
 
 def test_the_fake_cursor_really_does_break_a_chained_call(pg_like):

@@ -11,9 +11,7 @@ HOST = {"Host": "127.0.0.1:5050"}
 
 
 @pytest.fixture
-def client(monkeypatch):
-    monkeypatch.setenv("ASFA_LOCAL_NO_LOGIN", "1")
-    monkeypatch.setattr(A, "_IS_PROD", False)
+def client():
     c = A.app.test_client()
     page = c.get("/", headers=HOST).get_data(as_text=True)
     c.tok = {**HOST, "X-CSRF-Token": re.search(r'name="csrf-token" content="(\w+)"', page)[1]}
@@ -23,8 +21,6 @@ def client(monkeypatch):
 def test_pages_load(client):
     r = client.get("/", headers=HOST)
     assert r.status_code == 200 and b'id="hive"' in r.data
-    r = client.get("/tools", headers=HOST)
-    assert r.status_code == 200 and b"#bots-card" in r.data
 
 
 def test_only_areas_with_something_in_them_appear():

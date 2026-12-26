@@ -1,91 +1,28 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#000408">
-<title>ASFA // SYSTEM STATUS</title>
-<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
-<link rel="mask-icon" href="{{ url_for('static', filename='favicon.svg') }}" color="#00d9ff">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-<link id="theme-css" rel="stylesheet" href="{{ url_for('static', filename='css/themes/' + ui_theme + '.css') }}">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="{{ url_for('static', filename='js/sounds.js') }}" defer></script>
-</head>
+<head>{% with title = "System" %}{% include "_head.html" %}{% endwith %}</head>
 <body>
-<canvas id="starfield-bg" style="position:fixed;inset:0;z-index:-1;pointer-events:none;"></canvas>
-
-{% include "nav.html" with context %}
-
-<main class="agents-screen">
-  <h1 class="screen-title" data-decode>System</h1>
-  <p class="screen-sub">Infrastructure &amp; service health</p>
-
-  <p class="lede">Backups, security, errors and updates are watched by <a href="/agents">your agents</a>.</p>
-  <div class="agents-grid">
-    <div class="card sci-fi-panel" data-card="system-clock">
-      <h3>System Clock</h3>
-      <div id="system-clock-container">Loading…</div>
+{% with active = "system" %}{% include "nav.html" %}{% endwith %}
+<main class="page">
+  <h1 class="screen-title">System</h1>
+  <p class="soft" style="margin-bottom:34px">Backups, storage, errors and updates are watched by <a class="link" href="/agents">your agents</a>.</p>
+  <div class="cols">
+    <div>
+      <section><h2>Tell me about</h2><div id="alerts" aria-busy="true"></div></section>
+      <section><h2>Quiet hours</h2><div id="quiet" aria-busy="true"></div></section>
     </div>
-
-    <div class="card sci-fi-panel" data-card="scheduled-jobs">
-      <h3>Scheduled Jobs</h3>
-      <div id="scheduled-jobs">Loading…</div>
+    <div>
+      <section><h2>Where it reaches you</h2><div id="channels" aria-busy="true"></div></section>
+      <section><h2>The ASFA logo opens</h2><div id="entrance" aria-busy="true"></div></section>
+      <section><h2>Log for another day</h2><div id="clock-set" aria-busy="true"></div></section>
     </div>
-
-    <div class="card sci-fi-panel" data-card="display-prefs">
-      <h3>Display &amp; Preferences</h3>
-      <div id="display-prefs-container">Loading…</div>
-    </div>
-
-    <div class="card sci-fi-panel" data-card="notifications">
-      <h3>Notifications &amp; Alerts</h3>
-      <div id="notifications-container">Loading…</div>
-    </div>
-
-    <div class="card sci-fi-panel" data-card="active-sessions">
-      <h3>Active Sessions</h3>
-      <div id="active-sessions-container">Loading…</div>
-    </div>
-
-    <div class="card sci-fi-panel" data-card="data-export">
-      <h3>Data Export</h3>
-      <div id="data-export-container">Loading…</div>
-    </div>
-
-    <div class="card sci-fi-panel" data-card="password-security">
-      <h3>Password &amp; Security</h3>
-      <div id="password-security-container">Loading…</div>
-    </div>
-
-    <div class="card sci-fi-panel" data-card="health-sync">
-      <h3>Apple Watch Health Sync</h3>
-      <div id="health-sync-container">Loading…</div>
+    <div>
+      <section><h2>Running by itself</h2><div id="jobs" aria-busy="true"></div></section>
+      <section><h2>Your data</h2><p class="soft">Gym, food, steps, sleep and cardio.</p><div class="row" style="margin-top:0"><a class="quiet" href="/api/settings/export-data?format=csv">Spreadsheets</a><a class="quiet" href="/api/settings/export-data?format=json">JSON</a></div></section>
+      <section><h2>Apple Watch</h2><div id="watch" aria-busy="true"></div></section>
     </div>
   </div>
 </main>
-
-<div id="settings-toast" role="status" aria-live="polite"
-     style="position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);
-            background:#0a1420;color:#cfe;border:1px solid #00d9ff;border-radius:8px;
-            padding:12px 20px;font-family:inherit;font-size:14px;z-index:9999;opacity:0;
-            pointer-events:none;transition:opacity .25s ease, transform .25s ease;
-            box-shadow:0 6px 24px rgba(0,0,0,.5);max-width:80vw;"></div>
-
-<script>
-  // Add corner elements to all sci-fi panels
-  document.querySelectorAll('.sci-fi-panel').forEach(el => {
-    ['corner-bl', 'corner-br'].forEach(cls => {
-      const div = document.createElement('div');
-      div.className = cls;
-      el.appendChild(div);
-    });
-  });
-</script>
-
-<script src="{{ url_for('static', filename='js/system-dashboard.js') }}" defer></script>
-<script src="/static/js/starfield.js" defer></script>
+<script src="{{ url_for('static', filename='js/ui.js') }}"></script><script src="{{ url_for('static', filename='js/system.js') }}"></script>
 </body>
 </html>

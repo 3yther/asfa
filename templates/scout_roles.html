@@ -6,12 +6,13 @@
 <meta name="theme-color" content="#000408">
 <title>ASFA // SCOUT</title>
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <link id="theme-css" rel="stylesheet" href="{{ url_for('static', filename='css/themes/' + ui_theme + '.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/scout_roles.css') }}">
 {% include "_csrf.html" %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}">
+<script src="{{ url_for('static', filename='js/ui.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/scout_more.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/scout_roles.js') }}" defer></script>
 </head>
 <body class="sr-body">
@@ -27,6 +28,10 @@
               aria-controls="screen-upcoming" aria-selected="false" data-screen="upcoming">Upcoming</button>
       <button type="button" class="sr-tab" role="tab" id="tab-tracker"
               aria-controls="screen-tracker" aria-selected="false" data-screen="tracker">Tracker</button>
+      <button type="button" class="sr-tab" role="tab" id="tab-parttime"
+              aria-controls="screen-parttime" aria-selected="false" data-screen="parttime">Part-time</button>
+      <button type="button" class="sr-tab" role="tab" id="tab-employers"
+              aria-controls="screen-employers" aria-selected="false" data-screen="employers">Employers</button>
       <button type="button" class="sr-tab" role="tab" id="tab-alerts"
               aria-controls="screen-alerts" aria-selected="false" data-screen="alerts">Alerts</button>
     </nav>
@@ -140,6 +145,25 @@
      Both write the same record.</p>
   <div class="sr-note" id="sr-cleanup-note" hidden></div>
   <div class="sr-board" id="sr-board"></div>
+  <div class="sr-more">
+    <h2>Applications you’ve sent</h2>
+    <div id="apps" aria-busy="true"></div>
+    <form id="app-form"><label>Company<input name="company" required maxlength="120"></label><label>Role<input name="role" required maxlength="160"></label><label>Applied on<input name="applied_date" type="date"></label><button class="go">Add</button></form>
+  </div>
+</section>
+
+{# ══ PART-TIME ════════════════════════════════════════════════════════ #}
+<section class="sr-screen sr-more" id="screen-parttime" role="tabpanel" aria-labelledby="tab-parttime" hidden>
+  <h1 class="sr-h1">Part-time</h1>
+  <div id="jobs" aria-busy="true"></div>
+</section>
+
+{# ══ EMPLOYERS ════════════════════════════════════════════════════════ #}
+<section class="sr-screen sr-more" id="screen-employers" role="tabpanel" aria-labelledby="tab-employers" hidden>
+  <h1 class="sr-h1">Employers</h1>
+  <p class="sr-sub">Tick the ones to watch. Scout tells you when a watched employer posts something new.</p>
+  <div id="employers" aria-busy="true"></div>
+  <form id="employer-form"><label>Employer<input name="name" required maxlength="120"></label><label>Other names, with commas between<input name="aliases" maxlength="300"></label><label>Sector<input name="sector" maxlength="80"></label><button class="go">Add and watch</button></form>
 </section>
 
 {# ══ ALERTS ═══════════════════════════════════════════════════════════ #}

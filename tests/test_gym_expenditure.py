@@ -295,8 +295,3 @@ def test_endpoint_honours_days_and_target(client):
     assert body["target_kg"] == 70.0
 
 
-def test_endpoint_is_auth_gated():
-    app.config["TESTING"] = True
-    with app.test_client() as anon:
-        r = anon.get("/api/gym/expenditure-trend")
-    assert r.status_code in (302, 401)

@@ -164,20 +164,15 @@ def test_6_search_prefers_whole_food():
 
 # ── Restaurant / chain items ─────────────────────────────────────────────────────
 
-def test_7_add_restaurant_and_item():
-    _clear()
-    rid = db.add_restaurant("McDonald's", category="fast_food", country="US")
-    assert rid > 0
-    # Same name reuses the row (no dupes).
-    rid2 = db.add_restaurant("mcdonald's")
-    assert rid2 == rid, (rid, rid2)
-    item_id = db.add_restaurant_item(rid, "McDouble", 400, 22, 33, 20,
-                                     notes="verify path")
-    assert item_id > 0
-    print("  7. add_restaurant dedupes by name; add_restaurant_item inserts  OK")
-
 
 def test_8_search_restaurant_items():
+    _clear()
+    db.search_restaurant_items("anything")     # makes the tables
+    with db.get_db() as conn:
+        cur = conn.cursor()
+        cur.execute("INSERT INTO restaurants (id, name) VALUES (1, 'McDonald''s')")
+        cur.execute("INSERT INTO restaurant_items (restaurant_id, item_name, kcal, protein, carbs, fat) "
+                    "VALUES (1, 'McDouble', 400, 22, 33, 20)")
     hits = db.search_restaurant_items("mcdouble")
     assert len(hits) == 1, hits
     h = hits[0]
@@ -223,47 +218,6 @@ def test_11_favorite_after_repeat_logs():
     oats = [f for f in favs if f["food_name"] == "Oats"]
     assert oats and oats[0]["count"] == 3, favs
     print(" 11. a food logged 3x shows up in favorites (count 3)  OK")
-
-
-def test_12_log_favorite_path_form():
-    c = _client()
-    target = _shift(_today(), 5)
-    r = c.post(f"/api/nutrition/log-favorite/Oats", json={"date": target}, headers=_H)
-    assert r.status_code == 200, r.get_data(as_text=True)
-    ut = r.get_json()["updated_totals"]
-    assert ut["total_protein"] == 10 and ut["total_carbs"] == 50, ut
-    # Unknown food via path form → 400.
-    bad = c.post("/api/nutrition/log-favorite/Nonexistent", json={"date": target}, headers=_H)
-    assert bad.status_code == 400, bad.get_data(as_text=True)
-    print(" 12. POST /log-favorite/<name> path form logs averaged macros  OK")
-
-
-def test_13_add_manual_favorite():
-    c = _client()
-    _clear()
-    r = c.post("/api/nutrition/favorites/add-manual",
-               json={"food_name": "Protein Shake", "protein": 30, "carbs": 5,
-                     "fat": 2, "date": _today()}, headers=_H)
-    assert r.status_code == 200, r.get_data(as_text=True)
-    body = r.get_json()
-    # Immediately appears in favorites without prior history.
-    names = [f["food_name"] for f in body["favorites"]]
-    assert "Protein Shake" in names, body["favorites"]
-    # Calories auto-derived via Atwater (30*4 + 5*4 + 2*9 = 158).
-    shake = [f for f in body["favorites"] if f["food_name"] == "Protein Shake"][0]
-    assert shake["calories"] == 158, shake
-    print(" 13. add-manual favorite appears instantly, kcal auto-derived  OK")
-
-
-def test_14_add_manual_favorite_validation():
-    c = _client()
-    assert c.post("/api/nutrition/favorites/add-manual",
-                  json={"food_name": "", "protein": 1, "carbs": 1, "fat": 1},
-                  headers=_H).status_code == 400
-    assert c.post("/api/nutrition/favorites/add-manual",
-                  json={"food_name": "X", "protein": -1, "carbs": 1, "fat": 1},
-                  headers=_H).status_code == 400
-    print(" 14. add-manual validation: blank name / negative macro -> 400  OK")
 
 
 # ── Meal prep mode ───────────────────────────────────────────────────────────────

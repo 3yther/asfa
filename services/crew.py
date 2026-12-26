@@ -14,7 +14,7 @@ import stat
 import subprocess
 import threading
 import time
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 import requests
 
@@ -96,15 +96,15 @@ def sentinel():
                 hits.append(f)
     for f in hits:
         out.append(_f(f"Something shaped like a key is in {f}", "The repository is public, so replace that key", "act"))
-    fails = _rows("SELECT COUNT(*) AS n FROM auth_failures WHERE CAST(attempted_at AS TEXT) >= %s", ((_today() - timedelta(days=7)).isoformat(),)) if _has("auth_failures", "attempted_at") else [{"n": 0}]
-    if fails[0]["n"]:
-        out.append(_f(f"{_n(fails[0]['n'], 'failed login')} this week", level="act" if fails[0]["n"] > 5 else "note"))
+    chain = db.verify_audit_chain()
+    if not chain["valid"]:
+        out.append(_f("ASFA's own log has been altered", f"From entry {chain['first_broken_id']} on, it no longer adds up", "act"))
     if db.USE_POSTGRES:
         la = _rows("SHOW listen_addresses")[0]["listen_addresses"]
         if la not in ("localhost", "127.0.0.1", ""):
             out.append(_f("The database accepts connections from other computers", f"listen_addresses is {la}", "act"))
     if not out:
-        return "Private and locked down", [_f("ASFA only answers this Mac", level="ok"), _f("No keys in the code", level="ok"), _f("No failed logins this week", level="ok")]
+        return "Private and locked down", [_f("ASFA only answers this Mac", level="ok"), _f("No keys in the code", level="ok"), _f("Its log hasn't been altered", level="ok")]
     return _n(len(out), "thing") + " to check", out
 
 

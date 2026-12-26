@@ -31,7 +31,7 @@ import database as db
 from models import Employer, ScanLog, ScoutJob
 from models import db as orm
 from services import scout_config
-from services.scrapers.gov_uk import GovUkScraper, RawVacancy, ScraperError
+from services.scrapers.gov_uk import GovUkScraper, ScraperError
 
 logger = logging.getLogger("asfa.apprenticeships")
 

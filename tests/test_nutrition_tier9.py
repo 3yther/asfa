@@ -123,19 +123,6 @@ def test_2_template_snapshot_is_a_copy():
     print("  2. template snapshot survives source-meal deletion (copy, not ref)  OK")
 
 
-def test_3_template_delete():
-    c = _client()
-    mid = _log(c, _today(), "Toast", 6, 20, 2)
-    tpl = c.post("/api/nutrition/template",
-                 json={"name": "Gone", "meal_ids": [mid]}, headers=_H).get_json()["template"]
-    r = c.post("/api/nutrition/template-delete",
-               json={"template_id": tpl["id"]}, headers=_H)
-    assert r.status_code == 200 and r.get_json()["ok"] is True, r.get_data(as_text=True)
-    remaining = [t["id"] for t in c.get("/api/nutrition/templates").get_json()]
-    assert tpl["id"] not in remaining, remaining
-    print("  3. template-delete removes it from the list  OK")
-
-
 def test_4_template_validation():
     c = _client()
     assert c.post("/api/nutrition/template",

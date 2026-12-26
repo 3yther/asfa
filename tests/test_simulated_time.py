@@ -44,7 +44,7 @@ def _authed_client():
 def test_default_is_real_clock():
     db.set_simulated_time(db.DEFAULT_USER_ID, None)
     assert db.get_simulated_time() is None
-    assert db.is_simulated() is False
+    assert db.get_simulated_time() is None
     # get_current_time falls through to the real clock within a second of now.
     delta = abs((db.get_current_time() - db.now_local()).total_seconds())
     assert delta < 2, delta
@@ -58,17 +58,17 @@ def test_set_and_get_override():
     assert sim is not None, "override should be set"
     assert sim.tzinfo is not None, "must return an aware datetime"
     assert sim.strftime("%Y-%m-%d %H:%M") == "2026-04-10 20:15", sim
-    assert db.is_simulated() is True
+    assert db.get_simulated_time() is not None
     assert db.get_current_time().strftime("%Y-%m-%d %H:%M") == "2026-04-10 20:15"
     print("  2. set override -> get_current_time returns it  OK")
 
 
 def test_reset_clears_override():
     db.set_simulated_time(db.DEFAULT_USER_ID, datetime(2020, 1, 1, 0, 0))
-    assert db.is_simulated() is True
+    assert db.get_simulated_time() is not None
     db.set_simulated_time(db.DEFAULT_USER_ID, None)
     assert db.get_simulated_time() is None
-    assert db.is_simulated() is False
+    assert db.get_simulated_time() is None
     print("  3. reset -> override cleared  OK")
 
 
@@ -152,21 +152,6 @@ def test_meal_backfills_to_simulated_clock():
     print("  6. meal backfills to sim clock, resets to real  OK")
 
 
-def test_water_backfills_to_simulated_clock():
-    client = _authed_client()
-    client.post("/api/settings/simulated-time", json={"dt": "2026-04-10T20:15"},
-                headers={"X-CSRF-Token": "tok"})
-    # Browser sends a real "now" timestamp; the sim override must win.
-    r = client.post("/api/asfa/water-intake",
-                    json={"amount": 500, "timestamp": db.now_local().isoformat()},
-                    headers={"X-CSRF-Token": "tok"})
-    assert r.status_code == 200, r.get_data(as_text=True)
-    assert db.get_hydration_total("2026-04-10") >= 500, "water should land on 2026-04-10"
-    client.post("/api/settings/simulated-time", json={"dt": None},
-                headers={"X-CSRF-Token": "tok"})
-    print("  7. water backfills to sim clock  OK")
-
-
 def test_steps_backfill_to_simulated_clock():
     client = _authed_client()
     real_today = db.today_str()
@@ -202,7 +187,6 @@ if __name__ == "__main__":
     for fn in [test_default_is_real_clock, test_set_and_get_override,
                test_reset_clears_override, test_endpoint_set_and_current_time,
                test_endpoint_bad_dt_rejected, test_meal_backfills_to_simulated_clock,
-               test_water_backfills_to_simulated_clock,
                test_steps_backfill_to_simulated_clock]:
         fn()
     print("ALL PASS")

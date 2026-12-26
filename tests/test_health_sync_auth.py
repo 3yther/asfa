@@ -99,7 +99,7 @@ def test_4_read_scope_key_cannot_post():
     key = _mint(scope="read", name="Read only")
     r = _anon().post("/api/health/sync", json={"metric_date": _DAY, "steps": 1},
                      headers=_bearer(key))
-    assert r.status_code == 401
+    assert r.status_code == 403
 
 
 def test_5_health_sync_key_cannot_post_anywhere_else():
@@ -120,18 +120,18 @@ def test_5_health_sync_key_cannot_post_anywhere_else():
         assert "POST" in routes.get(path, set()), \
             f"{path} is not a POST route — this assertion would be vacuous"
         r = c.post(path, json=payload, headers=_bearer(key))
-        assert r.status_code == 401, \
-            f"health_sync key got {r.status_code} at {path}; expected 401"
+        assert r.status_code == 403, \
+            f"health_sync key got {r.status_code} at {path}; expected 403"
 
 
 def test_6_no_token_absent_and_malformed_headers_are_refused():
     c = _anon()
     body = {"metric_date": _DAY, "steps": 1}
-    assert c.post("/api/health/sync", json=body).status_code == 401
+    assert c.post("/api/health/sync", json=body).status_code == 403
     for hdr in ({"Authorization": "Bearer "}, {"Authorization": "asfa_nope"},
                 {"Authorization": "Bearer not-a-real-key"},
                 {"Authorization": "Basic YWJjOjEyMw=="}):
-        assert c.post("/api/health/sync", json=body, headers=hdr).status_code == 401
+        assert c.post("/api/health/sync", json=body, headers=hdr).status_code == 403
 
 
 def test_7_revoked_key_stops_working():
@@ -142,7 +142,7 @@ def test_7_revoked_key_stops_working():
     kid = next(k["id"] for k in db.list_api_keys() if k["name"] == "To revoke")
     db.revoke_api_key(kid)
     assert c.post("/api/health/sync", json={"metric_date": _DAY, "steps": 3},
-                  headers=_bearer(key)).status_code == 401
+                  headers=_bearer(key)).status_code == 403
 
 
 def test_8_unknown_scope_is_rejected_at_mint_time():

@@ -3,7 +3,7 @@ every point is something really logged. An area with nothing in it is left out,
 so the picture never shows a connection that isn't there.
 """
 import logging
-from datetime import date, datetime
+from datetime import datetime
 
 import database as db
 

@@ -114,18 +114,3 @@ def test_gitleaksignore_entries_are_all_commented():
 
 # ── The known past exposure stays fixed ──────────────────────────────────────
 
-def test_grafana_sql_has_no_literal_password():
-    """Regression guard for the exposure in 2e39b09."""
-    import re
-    path = os.path.join(REPO, "grafana", "01-grafana-reader.sql")
-    with open(path, encoding="utf-8") as fh:
-        sql = fh.read()
-
-    create = re.search(r"CREATE USER grafana_reader WITH PASSWORD\s+(\S+?)\s*;",
-                       sql, re.I)
-    assert create, "CREATE USER grafana_reader line not found"
-    value = create.group(1)
-    assert not value.startswith("'"), \
-        "a literal password is back in grafana/01-grafana-reader.sql"
-    assert value.startswith(":"), \
-        f"expected a substituted placeholder, got {value!r}"

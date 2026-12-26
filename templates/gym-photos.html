@@ -6,8 +6,6 @@
 <meta name="theme-color" content="#000408">
 <title>ASFA // PROGRESS PHOTOS</title>
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <link id="theme-css" rel="stylesheet" href="{{ url_for('static', filename='css/themes/' + ui_theme + '.css') }}">
 <style>
@@ -36,7 +34,6 @@
 </style>
 </head>
 <body>
-<canvas id="starfield-bg" style="position:fixed;inset:0;z-index:-1;pointer-events:none;"></canvas>
 
 {% include "nav.html" with context %}
 
@@ -62,8 +59,7 @@
   <div class="gp-lb-meta" id="gp-lb-meta"></div>
 </div>
 
-<script src="/static/js/starfield.js" defer></script>
-<script>
+<script nonce="{{ nonce }}">
 (function () {
   const esc = (s) => (s == null ? "" : String(s)).replace(/[&<>"]/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

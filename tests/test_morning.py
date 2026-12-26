@@ -61,5 +61,3 @@ def test_one_broken_part_doesnt_lose_the_rest(monkeypatch):
     assert "Look" in [x["t"] for x in morning.summary(FRI)["lines"]]
 
 
-def test_strangers_cant_read_it():
-    assert A.app.test_client().get("/api/morning", headers={"X-Forwarded-For": "8.8.8.8"}).status_code in (401, 302)

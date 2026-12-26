@@ -1,0 +1,7 @@
+{# The head every newer page shares. Set `title` and, if needed, `styles` before including it. #}
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05080d"><title>{{ title }} · ASFA</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/themes/' + ui_theme + '.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}">

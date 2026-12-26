@@ -322,9 +322,9 @@ def client(watchlist):
 
 
 def test_source_filter_splits_the_two_kinds(client):
-    everything = client.get("/api/scout/jobs").get_json()
-    jobs = client.get("/api/scout/jobs?source=job").get_json()
-    appr = client.get("/api/scout/jobs?source=apprenticeship").get_json()
+    everything = client.get("/api/scout/jobs/active").get_json()
+    jobs = client.get("/api/scout/jobs/active?source=job").get_json()
+    appr = client.get("/api/scout/jobs/active?source=apprenticeship").get_json()
 
     assert {r["listing_type"] for r in jobs} == {"job"}
     assert {r["listing_type"] for r in appr} == {"apprenticeship"}
@@ -332,15 +332,15 @@ def test_source_filter_splits_the_two_kinds(client):
 
 
 def test_unknown_source_value_falls_back_to_all(client):
-    assert len(client.get("/api/scout/jobs?source=banana").get_json()) == \
-        len(client.get("/api/scout/jobs").get_json())
+    assert len(client.get("/api/scout/jobs/active?source=banana").get_json()) == \
+        len(client.get("/api/scout/jobs/active").get_json())
 
 
 def test_days_to_close_is_computed_for_apprenticeships(watchlist, client):
     apprenticeships._persist_vacancies(
         [_raw("VAC900100", "AMAZON UK SERVICES LTD.",
               closing_date=date.today() + timedelta(days=2))], None, [], watchlist)
-    rows = client.get("/api/scout/jobs?source=apprenticeship").get_json()
+    rows = client.get("/api/scout/jobs/active?source=apprenticeship").get_json()
     row = next(r for r in rows if r["external_ref"] == "VAC900100")
     assert row["days_to_close"] == 2
 
@@ -349,7 +349,7 @@ def test_employers_route_lists_and_toggles(client):
     emps = client.get("/api/scout/employers").get_json()
     assert any(e["name"] == "Amazon" for e in emps)
 
-    page = client.get("/scout/employers")
+    page = client.get("/scout/roles")
     assert page.status_code == 200
     token = page.get_data(as_text=True).split('name="csrf-token" content="')[1].split('"')[0]
 

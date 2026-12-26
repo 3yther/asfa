@@ -1,23 +1,12 @@
 #!/usr/bin/env python3
-"""ASFA MCP server — exposes ASFA as tools over stdio so Claude Desktop / Code
-can drive it in natural language.
+"""ASFA's tools for Claude: what you tell Claude in a chat can be logged here, and it can read your day back.
 
-DISCOVERY (Part 6): the current official Python SDK is the `mcp` package
-(stable 1.28.x; v2.0.0b1 is a pre-release we avoid). High-level API:
-    from mcp.server.fastmcp import FastMCP
-    mcp = FastMCP("asfa"); @mcp.tool(); mcp.run()  # run() defaults to stdio.
+They call the database layer directly over stdio, so ASFA itself doesn't have to be running.
 
-Design: tools call the ASFA `database` layer DIRECTLY (not the Flask HTTP API),
-so there's no auth cookie/CSRF dance and no need to boot Flask + the scheduler
-+ Telegram bot in this subprocess.
+Writing needs one of two things: ASFA_MCP_TRUST_LOCAL=1, set only in the config of a client on your own Mac, or a
+`token` that matches ASFA_MCP_TOKEN. With neither set, every tool that writes refuses.
 
-Auth: with ASFA_MCP_TRUST_LOCAL=1 (set it only in the config of a client on the
-owner's own machine) write tools work without a token, so the passphrase never
-has to travel through a chat. Otherwise they require a `token` argument matching
-ASFA_MCP_TOKEN (which defaults to APP_PASSWORD), and refuse if neither is set.
-
-Run manually:   python scripts/asfa_mcp.py
-Claude Desktop: add to claude_desktop_config.json (see README note below).
+Run by hand: python scripts/asfa_mcp.py
 """
 
 import hmac
@@ -34,8 +23,7 @@ from mcp.server.fastmcp import FastMCP  # noqa: E402
 
 mcp = FastMCP("asfa")
 
-# Write-tool auth: ASFA_MCP_TOKEN, falling back to APP_PASSWORD.
-_WRITE_TOKEN = os.environ.get("ASFA_MCP_TOKEN") or os.environ.get("APP_PASSWORD") or ""
+_WRITE_TOKEN = os.environ.get("ASFA_MCP_TOKEN") or ""
 
 
 def _check_token(token: str) -> bool:
@@ -49,11 +37,11 @@ def _check_token(token: str) -> bool:
 
 @mcp.tool()
 def get_mission_status() -> dict:
-    """Today's missions/tasks and how many are still open."""
-    missions = db.get_today_missions()
-    open_count = sum(1 for m in missions if not m.get("completed"))
-    return {"date": date.today().isoformat(), "missions": missions,
-            "open_count": open_count, "total": len(missions)}
+    """What needs doing next, in the order Command shows it, and any reminders waiting."""
+    from services import hive
+    shot = hive.snapshot()
+    return {"date": db.today_str(), "next": shot["next"],
+            "reminders": [n["message"] for n in db.get_notifications(20) if not n["is_read"]]}
 
 
 @mcp.tool()

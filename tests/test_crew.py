@@ -113,13 +113,6 @@ def test_the_week_note_only_saves_inside_a_vault_that_exists(ctx, monkeypatch, t
     assert "ai-written" in f.read_text()
 
 
-def test_the_routes_need_a_login(ctx):
-    m, _, _ = ctx
-    c = m.app.test_client()
-    assert c.get("/api/crew", headers={"X-Forwarded-For": "8.8.8.8"}).status_code in (401, 302)
-    assert c.post("/api/crew/ghost/run", headers={"X-Forwarded-For": "8.8.8.8"}).status_code in (400, 401, 302, 403)
-
-
 # ── pictures ──
 
 def _bottle(bg):

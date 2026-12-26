@@ -7,16 +7,12 @@
 <title>ASFA // NUTRITION</title>
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
 <link rel="mask-icon" href="{{ url_for('static', filename='favicon.svg') }}" color="#00d9ff">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <link id="theme-css" rel="stylesheet" href="{{ url_for('static', filename='css/themes/' + ui_theme + '.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/nutrition.css') }}">
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
-<script src="{{ url_for('static', filename='js/sounds.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/vendor/chart.js') }}" defer></script>
 </head>
 <body class="nutrition-body">
-<canvas id="starfield-bg" style="position:fixed;inset:0;z-index:-1;pointer-events:none;"></canvas>
 
 {% include "nav.html" with context %}
 
@@ -327,7 +323,7 @@
 
 <div class="toast hidden" id="toast"></div>
 
-<script>
+<script nonce="{{ nonce }}">
   // Add bracket corners to all sci-fi panels (matches other ASFA screens).
   document.querySelectorAll('.sci-fi-panel').forEach(el => {
     ['corner-bl', 'corner-br'].forEach(cls => {
@@ -338,6 +334,5 @@
   });
 </script>
 <script src="{{ url_for('static', filename='js/nutrition.js') }}" defer></script>
-<script src="/static/js/starfield.js" defer></script>
 </body>
 </html>

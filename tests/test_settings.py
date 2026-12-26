@@ -35,18 +35,6 @@ def client():
     return c
 
 
-def _authed_client(token, ip=None, ua=None):
-    """A logged-in client whose cookie sid matches a real user_sessions row, so
-    the server-side session validation passes and is_current can be exercised."""
-    db.create_user_session(token, db.DEFAULT_USER_ID, ip_address=ip, user_agent=ua)
-    c = app_module.app.test_client()
-    with c.session_transaction() as s:
-        s["authed"] = True
-        s["csrf_token"] = CSRF
-        s["sid"] = token
-    return c
-
-
 def _h():
     return {"X-CSRF-Token": CSRF}
 
@@ -145,59 +133,6 @@ def test_alert_enabled_respects_toggle_and_quiet_hours():
 
 # ── Phase 2: Active Sessions ────────────────────────────────────────────────────
 
-def test_active_sessions_lists_current():
-    c = _authed_client("sid-list-current", ip="10.0.0.9", ua="pytest-UA")
-    r = c.get("/api/settings/active-sessions")
-    assert r.status_code == 200
-    sessions = r.get_json()["sessions"]
-    current = [s for s in sessions if s["is_current"]]
-    assert len(current) == 1
-    assert current[0]["ip"] == "10.0.0.9"
-    assert current[0]["user_agent"] == "pytest-UA"
-
-
-def test_revoke_other_session():
-    c = _authed_client("sid-revoke-owner", ip="1.1.1.1")
-    db.create_user_session("sid-revoke-target", db.DEFAULT_USER_ID, ip_address="2.2.2.2")
-    other = [s for s in db.list_user_sessions()
-             if s["session_token"] == "sid-revoke-target"][0]
-    r = c.delete(f"/api/settings/active-sessions/{other['id']}", headers=_h())
-    assert r.status_code == 200
-    assert r.get_json()["is_current"] is False
-    tokens = [s["session_token"] for s in db.list_user_sessions()]
-    assert "sid-revoke-target" not in tokens
-    assert "sid-revoke-owner" in tokens
-
-
-def test_revoke_missing_session(client):
-    r = client.delete("/api/settings/active-sessions/999999", headers=_h())
-    assert r.status_code == 404
-
-
-def test_revoke_current_session_signs_out():
-    c = _authed_client("sid-self-revoke", ip="3.3.3.3")
-    row = [s for s in db.list_user_sessions()
-           if s["session_token"] == "sid-self-revoke"][0]
-    r = c.delete(f"/api/settings/active-sessions/{row['id']}", headers=_h())
-    assert r.status_code == 200
-    assert r.get_json()["is_current"] is True
-    # Session cookie cleared → next request is unauthorized.
-    r2 = c.get("/api/settings/active-sessions")
-    assert r2.status_code == 401
-
-
-def test_remote_logout_invalidates_session():
-    """A session whose row is deleted stops authenticating on its next request."""
-    c = app_module.app.test_client()
-    with c.session_transaction() as s:
-        s["authed"] = True
-        s["csrf_token"] = CSRF
-        s["sid"] = "live-token"
-    db.create_user_session("live-token", db.DEFAULT_USER_ID, ip_address="4.4.4.4")
-    assert c.get("/api/settings/notifications").status_code == 200
-    db.delete_session_by_token("live-token")
-    assert c.get("/api/settings/notifications").status_code == 401
-
 
 # ── Phase 2: Data Export ────────────────────────────────────────────────────────
 
@@ -206,7 +141,8 @@ def _seed_export_data():
     db.add_step_entry("2026-08-01", "manual", 8000, {"steps": 8000})
     # Weight lands in two of its three tables here: a manual quick-log and a
     # synced Renpho ("Rephno") scan. The export should merge and label both.
-    db.log_body_weight("2026-08-01", 80.5)
+    with db.get_db() as conn:
+        conn.cursor().execute("INSERT INTO body_weight (date, weight_kg) VALUES ('2026-08-01', 80.5)")
     db.upsert_body_composition("2026-08-02", {"weight_kg": 80.1, "bmi": 24.1},
                                source_id="renpho-xyz-1")
 
@@ -256,78 +192,4 @@ def test_export_csv_zip(client):
 
 # ── Phase 2: Password change ────────────────────────────────────────────────────
 
-def _reset_password_override():
-    try:
-        db.kv_set(app_module._PASSWORD_HASH_KEY, "")
-    except Exception:
-        pass
 
-
-def test_change_password_success(client):
-    _reset_password_override()
-    r = client.post("/api/settings/change-password",
-                    json={"old_password": os.environ["APP_PASSWORD"],
-                          "new_password": "brand-new-pass-1",
-                          "confirm_password": "brand-new-pass-1"},
-                    headers=_h())
-    assert r.status_code == 200, r.get_data(as_text=True)
-    assert r.get_json()["success"] is True
-    # The new passphrase now verifies; the old env one no longer does.
-    assert app_module._verify_password("brand-new-pass-1") is True
-    assert app_module._verify_password(os.environ["APP_PASSWORD"]) is False
-    _reset_password_override()   # don't leak the override to later tests
-
-
-def test_change_password_wrong_old(client):
-    _reset_password_override()
-    r = client.post("/api/settings/change-password",
-                    json={"old_password": "definitely-wrong",
-                          "new_password": "another-good-pass",
-                          "confirm_password": "another-good-pass"},
-                    headers=_h())
-    assert r.status_code == 403
-    assert "Incorrect" in r.get_json()["error"]
-
-
-def test_change_password_mismatch(client):
-    _reset_password_override()
-    r = client.post("/api/settings/change-password",
-                    json={"old_password": os.environ["APP_PASSWORD"],
-                          "new_password": "good-pass-here",
-                          "confirm_password": "different-pass"},
-                    headers=_h())
-    assert r.status_code == 400
-    assert "match" in r.get_json()["error"].lower()
-
-
-def test_change_password_too_short(client):
-    _reset_password_override()
-    r = client.post("/api/settings/change-password",
-                    json={"old_password": os.environ["APP_PASSWORD"],
-                          "new_password": "short",
-                          "confirm_password": "short"},
-                    headers=_h())
-    assert r.status_code == 400
-    assert "short" in r.get_json()["error"].lower()
-
-
-def test_change_password_login_flow():
-    """End-to-end: change the passphrase, then the login route accepts the new one
-    and rejects the old."""
-    _reset_password_override()
-    c = _authed_client("pw-flow-sid")
-    r = c.post("/api/settings/change-password",
-               json={"old_password": os.environ["APP_PASSWORD"],
-                     "new_password": "login-flow-pass-9",
-                     "confirm_password": "login-flow-pass-9"},
-               headers=_h())
-    assert r.status_code == 200
-    # New passphrase logs in.
-    fresh = app_module.app.test_client()
-    ok = fresh.post("/login", data={"password": "login-flow-pass-9"})
-    assert ok.status_code in (301, 302, 303)
-    # Old passphrase rejected.
-    bad = app_module.app.test_client()
-    no = bad.post("/login", data={"password": os.environ["APP_PASSWORD"]})
-    assert no.status_code == 401
-    _reset_password_override()

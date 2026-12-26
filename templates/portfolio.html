@@ -1,12 +1,3 @@
-{#- ── PORTFOLIO / CV ────────────────────────────────────────────────────────
-    Public screen (endpoint `portfolio` is in _PUBLIC_ENDPOINTS): reachable
-    with a session, with a guest session, or with none at all, because the
-    point of it is to be linkable from an application form. It reads no
-    database — every value is either static copy or passed in by the route.
-
-    Navigation adapts: signed-in and guest visitors get the full ASFA nav so
-    they can hop back to the dashboard; anonymous visitors get a minimal bar
-    with a way in, since every nav tab would only bounce them to /login. -#}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -16,24 +7,13 @@
 <title>Amir Salah // Portfolio</title>
 <meta name="description" content="Amir Salah — aspiring cloud security engineer and full-stack builder. T Level student at Leigh UTC Dartford.">
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <link id="theme-css" rel="stylesheet" href="{{ url_for('static', filename='css/themes/' + ui_theme + '.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/portfolio.css') }}">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
-<canvas id="starfield-bg" style="position:fixed;inset:0;z-index:-1;pointer-events:none;"></canvas>
 
-{% if is_guest or is_authed %}
-  {% include "nav.html" with context %}
-{% else %}
-  <div class="pf-topbar">
-    <a class="pf-logo" href="{{ url_for('portfolio') }}"><span class="br">[</span>ASFA<span class="br">]</span></a>
-    <a class="pf-btn ghost" href="{{ url_for('login') }}" style="padding:6px 14px">Sign in / Demo</a>
-  </div>
-{% endif %}
+{% include "nav.html" with context %}
 
 <main class="pf-screen">
 
@@ -62,11 +42,6 @@
         {# static/cv/Amir_Salah_CV.pdf is gitignored — the button appears once
            the PDF is dropped in (see /cv in app.py). #}
         <span class="pf-btn disabled" title="Add static/cv/Amir_Salah_CV.pdf to enable">CV PDF — not uploaded</span>
-      {% endif %}
-      {% if is_guest or is_authed %}
-        <a class="pf-btn ghost" href="/">← Back to dashboard</a>
-      {% else %}
-        <a class="pf-btn ghost" href="{{ url_for('login') }}">View the ASFA demo</a>
       {% endif %}
     </div>
   </header>
@@ -192,12 +167,8 @@
 
   <footer class="pf-foot">
     <span>ASFA // PORTFOLIO</span>
-    {% if not (is_guest or is_authed) %}
-    <span><a href="{{ url_for('login') }}">Guest demo of the dashboard →</a></span>
-    {% endif %}
   </footer>
 
 </main>
-<script src="/static/js/starfield.js" defer></script>
 </body>
 </html>

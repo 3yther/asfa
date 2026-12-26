@@ -3,7 +3,6 @@ import hashlib
 import json
 import logging
 import os
-import random
 import re
 import sqlite3
 import threading
@@ -58,12 +57,6 @@ def to_local_datetime(dt: datetime) -> datetime:
     return dt.astimezone(APP_TZ)
 
 
-def to_local_day(dt: datetime) -> str:
-    """Calendar day (YYYY-MM-DD) of `dt` in the app timezone. A naive datetime is
-    assumed to already be in the app timezone; an aware one is converted first."""
-    return to_local_datetime(dt).strftime("%Y-%m-%d")
-
-
 # ── Simulated system clock ───────────────────────────────────────────────────
 # The Settings page can override "now" so meals/workouts/hydration can be
 # backfilled to an earlier date/time. The override lives in
@@ -108,11 +101,6 @@ def get_current_time(user_id: int = DEFAULT_USER_ID) -> datetime:
     """The clock every logging path should read: the simulated override when one
     is set, otherwise the real now_local(). Always APP_TZ-aware."""
     return get_simulated_time(user_id) or now_local()
-
-
-def is_simulated(user_id: int = DEFAULT_USER_ID) -> bool:
-    """True while a simulated-clock override is active."""
-    return get_simulated_time(user_id) is not None
 
 
 def set_simulated_time(user_id: int = DEFAULT_USER_ID, dt: datetime = None):
@@ -169,9 +157,10 @@ def get_db():
         finally:
             conn.close()
     else:
-        conn = sqlite3.connect(SQLITE_PATH)
+        conn = sqlite3.connect(SQLITE_PATH, timeout=10)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")  # safe with WAL: a crash can't corrupt the file
         try:
             yield conn
             conn.commit()
@@ -429,6 +418,8 @@ def init_db():
                     "TEXT DEFAULT '08:00'")
         _add_column(cursor, "user_settings", "telegram_notifications",
                     "INTEGER DEFAULT 1")
+        _add_column(cursor, "user_settings", "mac_notifications", "INTEGER DEFAULT 0")
+        _add_column(cursor, "user_settings", "obsidian_daily", "INTEGER DEFAULT 0")
         _add_column(cursor, "user_settings", "job_alerts_enabled",
                     "INTEGER DEFAULT 1")
         _add_column(cursor, "user_settings", "alert_low_steps",
@@ -651,31 +642,6 @@ def get_hydration_total(date: str) -> int:
         return int(row["total"]) if row and row["total"] is not None else 0
 
 
-def get_hydration_count(date: str) -> int:
-    """Number of separate hydration entries logged on `date`."""
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT COUNT(*) AS n FROM hydration_log WHERE date = {ph}", (date,))
-        row = cur.fetchone()
-        return int(row["n"]) if row and row["n"] is not None else 0
-
-
-def get_water_streak():
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT date, water_ml FROM habits ORDER BY date DESC LIMIT 30")
-        rows = cur.fetchall()
-    streak = 0
-    for r in rows:
-        if r["water_ml"] >= 2000:
-            streak += 1
-        else:
-            break
-    return streak
-
-
 def get_pbs():
     with get_db() as conn:
         cur = conn.cursor()
@@ -686,14 +652,6 @@ def get_pbs():
 
 
 # ── Spending helpers ───────────────────────────────────────────────────────────
-
-def log_spend(date, amount, category, note=""):
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"INSERT INTO spending (date, amount, category, note) VALUES ({ph},{ph},{ph},{ph})",
-            (date, amount, category, note))
 
 
 def get_spending(days: int = 7):
@@ -888,49 +846,6 @@ def get_recent_transactions(limit=20):
         return [dict(r) for r in cur.fetchall()]
 
 
-def get_category_history(months=6):
-    """Per-month spending totals per category for the last `months`
-    (oldest→newest), for trend charts. Only spending (positive amounts) counts.
-    Every month in the window gets an entry (empty months as zeros). Shape:
-    [{month, total_spent, by_category: {cat: sum}}, ...]. months clamped 1..36."""
-    _ensure_transactions_table()
-    try:
-        months = int(months)
-    except (TypeError, ValueError):
-        months = 6
-    months = max(1, min(36, months))
-    now = datetime.now()
-    buckets = []
-    y, m = now.year, now.month
-    for _ in range(months):
-        buckets.append(f"{y:04d}-{m:02d}")
-        m -= 1
-        if m == 0:
-            m, y = 12, y - 1
-    buckets.reverse()
-    start = buckets[0] + "-01"
-    ph = "%s" if USE_POSTGRES else "?"
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute(
-            f"SELECT date, amount, category FROM spending WHERE date >= {ph}",
-            (start,))
-        rows = cur.fetchall()
-    out = {b: {"month": b, "total_spent": 0.0, "by_category": {}} for b in buckets}
-    for r in rows:
-        b = r["date"][:7]
-        if b not in out:
-            continue
-        amt = float(r["amount"])
-        if amt < 0:
-            continue
-        entry = out[b]
-        entry["total_spent"] = round(entry["total_spent"] + amt, 2)
-        entry["by_category"][r["category"]] = round(
-            entry["by_category"].get(r["category"], 0.0) + amt, 2)
-    return [out[b] for b in buckets]
-
-
 # ── Account balances (dual-account net worth) ───────────────────────────────────
 # Point-in-time balance snapshots per account (checking/savings). Independent of
 # the `spending` transaction store above: spending tracks flows, this tracks the
@@ -940,135 +855,12 @@ _ACCOUNT_BALANCES_READY = False
 _ACCOUNT_TYPES = ("checking", "savings")
 
 
-def _ensure_account_balances_table():
-    """Create the account_balances table if missing. Safe to call before
-    init_db() (mirrors _ensure_transactions_table). No CHECK constraint — the
-    account_type whitelist is enforced in add_account_balance() so the rule is
-    identical on SQLite and Postgres."""
-    global _ACCOUNT_BALANCES_READY
-    if _ACCOUNT_BALANCES_READY:
-        return
-    create = """CREATE TABLE IF NOT EXISTS account_balances (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        account_type TEXT NOT NULL,
-        balance REAL NOT NULL,
-        date TEXT NOT NULL,
-        notes TEXT,
-        created_at TEXT DEFAULT (datetime('now'))
-    )"""
-    if USE_POSTGRES:
-        create = create.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
-        create = create.replace("datetime('now')", "NOW()")
-    with get_db() as conn:
-        conn.cursor().execute(create)
-    _ACCOUNT_BALANCES_READY = True
-
-
-def add_account_balance(account_type, balance, date, notes=None):
-    """Insert one balance snapshot. Returns (row_dict, None) on success or
-    (None, error_str) on validation failure. Validates: account_type in the
-    whitelist, balance a finite number >= 0 (bools rejected), date a real
-    YYYY-MM-DD calendar date."""
-    _ensure_account_balances_table()
-    account_type = (account_type or "").strip().lower()
-    if account_type not in _ACCOUNT_TYPES:
-        return (None, "account_type must be 'checking' or 'savings'")
-    if isinstance(balance, bool):
-        return (None, "balance must be a number")
-    try:
-        balance = float(balance)
-    except (TypeError, ValueError):
-        return (None, "balance must be a number")
-    if balance != balance or balance in (float("inf"), float("-inf")):
-        return (None, "balance must be a finite number")
-    if balance < 0:
-        return (None, "balance must be >= 0")
-    if not isinstance(date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date or ""):
-        return (None, "date must be YYYY-MM-DD")
-    try:
-        datetime.strptime(date, "%Y-%m-%d")
-    except ValueError:
-        return (None, "date must be a real calendar date")
-    notes = (notes or "").strip() or None
-    ph = "%s" if USE_POSTGRES else "?"
+def delete_transaction(entry_id: int) -> bool:
+    _ensure_transactions_table()
     with get_db() as conn:
         cur = conn.cursor()
-        cur.execute(
-            f"INSERT INTO account_balances (account_type, balance, date, notes) "
-            f"VALUES ({ph},{ph},{ph},{ph})",
-            (account_type, balance, date, notes))
-        if USE_POSTGRES:
-            cur.execute("SELECT lastval() AS id")
-        else:
-            cur.execute("SELECT last_insert_rowid() AS id")
-        new_id = cur.fetchone()["id"]
-        cur.execute(f"SELECT * FROM account_balances WHERE id = {ph}", (new_id,))
-        row = cur.fetchone()
-    return (dict(row) if row else None, None)
-
-
-def _balance_as_of(cur, account_type, on_or_before):
-    """Latest recorded balance for an account on or before `on_or_before`
-    (YYYY-MM-DD), or None if there is no such snapshot. Ordered by date then id
-    so multiple same-day snapshots resolve to the last one entered."""
-    ph = "%s" if USE_POSTGRES else "?"
-    cur.execute(
-        f"SELECT balance FROM account_balances "
-        f"WHERE account_type = {ph} AND date <= {ph} "
-        f"ORDER BY date DESC, id DESC LIMIT 1",
-        (account_type, on_or_before))
-    row = cur.fetchone()
-    return float(row["balance"]) if row else None
-
-
-def _earliest_balance(cur, account_type):
-    """Oldest recorded balance for an account, or None if it has no snapshots.
-    Used as the trend baseline when the account has no snapshot old enough to
-    cover the full 30-day window (so a young account trends from inception
-    rather than from a misleading zero)."""
-    ph = "%s" if USE_POSTGRES else "?"
-    cur.execute(
-        f"SELECT balance FROM account_balances "
-        f"WHERE account_type = {ph} ORDER BY date ASC, id ASC LIMIT 1",
-        (account_type,))
-    row = cur.fetchone()
-    return float(row["balance"]) if row else None
-
-
-def get_accounts_summary():
-    """Current balance and 30-day trend per account, plus aggregate net worth.
-
-    current = latest snapshot for the account. The trend baseline is the latest
-    snapshot on or before 30 days ago; if the account has no snapshot that old,
-    it falls back to the earliest snapshot on record (so an account younger than
-    30 days trends from its first entry, not from a fictitious zero). trend =
-    current - baseline. net_worth.current/trend sum the accounts. Accounts with
-    no snapshots report current 0.0 and trend 0.0."""
-    _ensure_account_balances_table()
-    today = datetime.now().strftime("%Y-%m-%d")
-    start_day = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
-    out = {}
-    net_current = 0.0
-    net_trend = 0.0
-    with get_db() as conn:
-        cur = conn.cursor()
-        for acct in _ACCOUNT_TYPES:
-            current = _balance_as_of(cur, acct, today)
-            start = _balance_as_of(cur, acct, start_day)
-            if start is None:
-                start = _earliest_balance(cur, acct)
-            cur_val = round(current if current is not None else 0.0, 2)
-            trend = round((current or 0.0) - (start or 0.0), 2)
-            out[acct] = {
-                "current": cur_val,
-                "start_30d": round(start if start is not None else 0.0, 2),
-                "trend": trend,
-                "has_data": current is not None,
-            }
-            net_current += cur_val
-            net_trend += trend
-    out["net_worth"] = {"current": round(net_current, 2), "trend": round(net_trend, 2)}
-    return out
+        cur.execute(f"DELETE FROM spending WHERE id = {'%s' if USE_POSTGRES else '?'}", (entry_id,))
+        return (cur.rowcount or 0) > 0
 
 
 # ── CSP violation reports ───────────────────────────────────────────────────────
@@ -1076,91 +868,11 @@ def get_accounts_summary():
 # policy is still observe-only; these rows accumulate real violation data so a
 # flip to enforcement can be made against evidence rather than blind.
 
-def log_csp_report(directive, blocked_uri, document_uri, raw):
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"INSERT INTO csp_reports (directive, blocked_uri, document_uri, raw) "
-            f"VALUES ({ph},{ph},{ph},{ph})",
-            (directive, blocked_uri, document_uri, raw))
-
-
-def get_csp_reports(limit: int = 100) -> list:
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"SELECT * FROM csp_reports ORDER BY id DESC LIMIT {ph}", (limit,))
-        return [dict(r) for r in cur.fetchall()]
-
-
-def purge_old_csp_reports(days: int = 7) -> int:
-    """Delete CSP reports older than `days`. The report sink is unauthenticated
-    and rate-limited but still unbounded over time; a daily cap keeps the table
-    from growing without limit. Returns the number of rows removed."""
-    with get_db() as conn:
-        cur = conn.cursor()
-        if USE_POSTGRES:
-            cur.execute(
-                "DELETE FROM csp_reports "
-                "WHERE created_at::timestamptz < NOW() - make_interval(days => %s)",
-                (days,))
-        else:
-            cur.execute(
-                "DELETE FROM csp_reports "
-                "WHERE created_at < datetime('now', ?)",
-                (f"-{days} days",))
-        return cur.rowcount
-
-
-def get_workouts(days: int = 7) -> list:
-    """Get workout log entries for the last N days (most recent first)."""
-    with get_db() as conn:
-        cur = conn.cursor()
-        if USE_POSTGRES:
-            cur.execute(
-                "SELECT * FROM workouts WHERE CAST(date AS TIMESTAMP) >= NOW() - (%s * INTERVAL '1 day') ORDER BY date DESC",
-                (days,))
-        else:
-            cur.execute(
-                "SELECT * FROM workouts WHERE date >= date('now', ?) ORDER BY date DESC",
-                (f"-{days} days",))
-        return [dict(r) for r in cur.fetchall()]
-
 
 # ── Memory helpers ─────────────────────────────────────────────────────────────
 
-def save_memory(content, tags=""):
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"INSERT INTO memories (content, tags) VALUES ({ph},{ph})", (content, tags))
-
-
-def get_memories(limit: int = 10):
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"SELECT * FROM memories ORDER BY created_at DESC LIMIT {ph}", (limit,))
-        return [dict(r) for r in cur.fetchall()]
-
 
 # ── Conversation helpers ───────────────────────────────────────────────────────
-
-def save_message(role, content):
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"INSERT INTO conversations (role, content) VALUES ({ph},{ph})", (role, content))
-
-
-def get_recent_conversation(limit: int = 20):
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"SELECT role, content FROM conversations ORDER BY created_at DESC LIMIT {ph}", (limit,))
-        rows = cur.fetchall()
-    return list(reversed([dict(r) for r in rows]))
 
 
 # ── Reflection helpers ─────────────────────────────────────────────────────────
@@ -1183,33 +895,6 @@ def get_reflections(limit: int = 7):
 
 
 # ── Daily score helpers ────────────────────────────────────────────────────────
-
-def save_daily_score(date, score, breakdown=""):
-    with get_db() as conn:
-        cur = conn.cursor()
-        if USE_POSTGRES:
-            cur.execute(
-                "INSERT INTO daily_scores (date, score, breakdown) VALUES (%s, %s, %s) "
-                "ON CONFLICT (date) DO UPDATE SET score=%s, breakdown=%s",
-                (date, score, breakdown, score, breakdown))
-        else:
-            cur.execute(
-                "INSERT OR REPLACE INTO daily_scores (date, score, breakdown) VALUES (?, ?, ?)",
-                (date, score, breakdown))
-
-
-def get_daily_scores(days: int = 7):
-    with get_db() as conn:
-        cur = conn.cursor()
-        if USE_POSTGRES:
-            cur.execute(
-                "SELECT * FROM daily_scores WHERE CAST(date AS TIMESTAMP) >= NOW() - INTERVAL '%s days' ORDER BY date",
-                (days,))
-        else:
-            cur.execute(
-                "SELECT * FROM daily_scores WHERE date >= date('now', ?) ORDER BY date",
-                (f"-{days} days",))
-        return [dict(r) for r in cur.fetchall()]
 
 
 # ── Goal helpers ───────────────────────────────────────────────────────────────
@@ -1243,24 +928,6 @@ def update_goal_progress(goal_id, progress):
 
 
 # ── Voice notes ────────────────────────────────────────────────────────────────
-
-def save_voice_note(content):
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"INSERT INTO voice_notes (content) VALUES ({ph})", (content,))
-
-
-def get_voice_notes(date: str):
-    """Voice notes / quick captures created on `date` (oldest first)."""
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT content, created_at FROM voice_notes "
-            f"WHERE substr(created_at,1,10) = {ph} ORDER BY created_at ASC",
-            (date,))
-        return [dict(r) for r in cur.fetchall()]
 
 
 # ── Supplements ────────────────────────────────────────────────────────────────
@@ -1322,14 +989,6 @@ def get_supplements_today(date: str) -> dict:
             f"WHERE taken_at LIKE {ph} GROUP BY supplement_name",
             (f"{date}%",))
         return {r["supplement_name"]: r["taken_at"] for r in cur.fetchall()}
-
-
-def count_supplements_today(date: str) -> int:
-    """How many of the *canonical* supplements were taken on `date`. A retired
-    supplement still in the log (omega-3) doesn't count, so the pair this is
-    read with — count/len(SUPPLEMENTS) — can never exceed 100%."""
-    taken = get_supplements_today(date)
-    return sum(1 for key, _ in SUPPLEMENTS if key in taken)
 
 
 def _streak_from_complete(complete, today):
@@ -1416,19 +1075,6 @@ def get_focus_seconds_today(date):
 
 
 # ── Body weight ────────────────────────────────────────────────────────────────
-
-def log_body_weight(date, weight_kg):
-    with get_db() as conn:
-        cur = conn.cursor()
-        if USE_POSTGRES:
-            cur.execute(
-                "INSERT INTO body_weight (date, weight_kg) VALUES (%s, %s) "
-                "ON CONFLICT DO NOTHING", (date, weight_kg))
-            cur.execute("UPDATE body_weight SET weight_kg = %s WHERE date = %s", (weight_kg, date))
-        else:
-            cur.execute(
-                "INSERT OR REPLACE INTO body_weight (date, weight_kg) VALUES (?, ?)",
-                (date, weight_kg))
 
 
 def get_body_weight(days=30):
@@ -1941,12 +1587,6 @@ def get_previous_foods(limit: int = 50) -> list:
     return out
 
 
-def get_unique_foods(limit: int = 50) -> list:
-    """Distinct food_name values ordered by frequency (thin projection of
-    get_previous_foods, names only)."""
-    return [f["food_name"] for f in get_previous_foods(limit)]
-
-
 # ── Nutrition depth (Tier 9a): templates · trends · score · favorites · insights ─
 # All built on the SAME meals + nutrition_goals stores — no duplicated truth. Meal
 # templates are the one new table: named snapshots of item macros the user can
@@ -2085,16 +1725,6 @@ def log_meal_template(template_id, date, time=None) -> tuple:
         if not err:
             logged += 1
     return (logged, get_daily_macros(date))
-
-
-def delete_meal_template(template_id) -> bool:
-    """Delete one template by id. Returns True if a row was removed."""
-    _ensure_meal_templates_table()
-    ph = "%s" if USE_POSTGRES else "?"
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute(f"DELETE FROM meal_templates WHERE id = {ph}", (template_id,))
-        return cur.rowcount > 0
 
 
 # ── Trends ───────────────────────────────────────────────────────────────────────
@@ -2263,8 +1893,6 @@ def log_favorite_food(food_name, date, time=None) -> tuple:
 
 _RESTAURANTS_READY = False
 
-RESTAURANT_CATEGORIES = ("fast_food", "casual", "chain")
-
 
 def _ensure_restaurants_tables():
     global _RESTAURANTS_READY
@@ -2297,50 +1925,6 @@ def _ensure_restaurants_tables():
                 stmt = stmt.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
             cur.execute(stmt)
     _RESTAURANTS_READY = True
-
-
-def add_restaurant(name, category=None, country=None) -> int:
-    """Insert (or reuse) a restaurant by name, returning its id. Category is
-    validated against RESTAURANT_CATEGORIES (ignored if unknown)."""
-    _ensure_restaurants_tables()
-    name = (name or "").strip()
-    if not name:
-        raise ValueError("restaurant name is required")
-    if category not in RESTAURANT_CATEGORIES:
-        category = None
-    ph = "%s" if USE_POSTGRES else "?"
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute(f"SELECT id FROM restaurants WHERE LOWER(name) = LOWER({ph})", (name,))
-        row = cur.fetchone()
-        if row:
-            return int(row["id"])
-        cur.execute(
-            f"INSERT INTO restaurants (name, category, country) VALUES ({ph},{ph},{ph})",
-            (name, category, country))
-        cur.execute("SELECT lastval() AS id" if USE_POSTGRES
-                    else "SELECT last_insert_rowid() AS id")
-        return int(cur.fetchone()["id"])
-
-
-def add_restaurant_item(restaurant_id, item_name, kcal, protein, carbs, fat,
-                        notes=None) -> int:
-    """Insert one menu item under a restaurant. Returns the new item id."""
-    _ensure_restaurants_tables()
-    item_name = (item_name or "").strip()
-    if not item_name:
-        raise ValueError("item_name is required")
-    ph = "%s" if USE_POSTGRES else "?"
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute(
-            f"INSERT INTO restaurant_items "
-            f"(restaurant_id, item_name, kcal, protein, carbs, fat, notes) "
-            f"VALUES ({ph},{ph},{ph},{ph},{ph},{ph},{ph})",
-            (restaurant_id, item_name, kcal, protein, carbs, fat, notes))
-        cur.execute("SELECT lastval() AS id" if USE_POSTGRES
-                    else "SELECT last_insert_rowid() AS id")
-        return int(cur.fetchone()["id"])
 
 
 def search_restaurant_items(query: str, limit: int = 10) -> list:
@@ -2625,15 +2209,6 @@ def delete_meal_prep(prep_id) -> bool:
     return True
 
 
-def add_manual_favorite(food_name, protein, carbs, fat, date=None, calories=None) -> tuple:
-    """Log a food the user typed in as a favorite (source="favorite") so it
-    immediately joins the aggregate favorites list. Thin wrapper over log_meal
-    that just fixes the source. Returns (meal_dict, None) or (None, error_str)."""
-    return log_meal(
-        date or _server_today(), food_name, protein, carbs, fat,
-        calories=calories, source="favorite", food_source="manual")
-
-
 def _safe_float(value):
     """Float or None (rejects bools/blanks). Local mirror of the app-layer helper
     so DB functions don't depend on the route module."""
@@ -2643,11 +2218,6 @@ def _safe_float(value):
         return float(value)
     except (TypeError, ValueError):
         return None
-
-
-def _server_today() -> str:
-    from datetime import datetime as _dt
-    return _dt.now().strftime("%Y-%m-%d")
 
 
 # ── Insights (rule-based, honest, no AI call) ────────────────────────────────────
@@ -2701,28 +2271,6 @@ def get_nutrition_insights(end_date=None) -> list:
 
 # ── Briefing cache ─────────────────────────────────────────────────────────────
 
-def get_cached_briefing(date: str):
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"SELECT * FROM briefings WHERE date = {ph}", (date,))
-        row = cur.fetchone()
-        return dict(row) if row else None
-
-
-def save_briefing(date: str, content: str, plain_text: str):
-    with get_db() as conn:
-        cur = conn.cursor()
-        if USE_POSTGRES:
-            cur.execute(
-                "INSERT INTO briefings (date, content, plain_text) VALUES (%s,%s,%s) "
-                "ON CONFLICT (date) DO UPDATE SET content=%s, plain_text=%s",
-                (date, content, plain_text, content, plain_text))
-        else:
-            cur.execute(
-                "INSERT OR REPLACE INTO briefings (date, content, plain_text) VALUES (?,?,?)",
-                (date, content, plain_text))
-
 
 # ── Notifications ──────────────────────────────────────────────────────────────
 
@@ -2761,34 +2309,6 @@ def ping():
         return False
 
 
-def count_recent_alerts(hours=24):
-    """Count recent notification alerts by severity for the mission-control
-    health check. Critical and warning are matched on the notifications.kind
-    column within the last `hours` (compared against UTC created_at). Returns
-    {"critical": int, "warning": int}."""
-    cutoff = (datetime.utcnow() - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
-    critical = warning = 0
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT LOWER(kind) AS k, COUNT(*) AS n FROM notifications "
-            f"WHERE created_at >= {ph} GROUP BY LOWER(kind)",
-            (cutoff,),
-        )
-        for r in cur.fetchall():
-            kind = (r["k"] or "")
-            n = r["n"]
-            # Match only explicit severity kinds. The generic "alert" kind is a
-            # catch-all for routine proactive notifications (bot/wellness nudges),
-            # so it is deliberately NOT treated as a critical security alert.
-            if kind in ("critical", "crit"):
-                critical += n
-            elif kind in ("warning", "warn"):
-                warning += n
-    return {"critical": critical, "warning": warning}
-
-
 # ── Key-value store (scheduler state, snapshots) ───────────────────────────────
 
 def kv_get(key, default=None):
@@ -2810,381 +2330,6 @@ def kv_set(key, value):
                 (key, value, value))
         else:
             cur.execute("INSERT OR REPLACE INTO kv_store (key, value) VALUES (?,?)", (key, value))
-
-
-def kv_delete(key) -> bool:
-    """Remove a kv_store row. Returns True if a row was actually deleted."""
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"DELETE FROM kv_store WHERE key = {ph}", (key,))
-        return cur.rowcount > 0
-
-
-# ════════════════════════════════════════════════════════════════════════════
-# MISSION CONTROL — gamified AI-agent ecosystem (agents, logs, battles, missions)
-# Self-initialising, same pattern as supplements/focus: idempotent CREATE on
-# first use plus a one-time seed, so it works on SQLite and a fresh Postgres.
-# ════════════════════════════════════════════════════════════════════════════
-
-_AGENTS_READY = False
-
-# Seed roster. building_position is stored as a JSON blob. xp_max is derived from
-# the level via _xp_max_for_level so the level-up maths stays consistent.
-_AGENT_SEED = [
-    ("nexus",    "Nexus",    "Multi-agent coordinator", "🛰️", 8, 850, "active",
-     {"x": 40, "y": 28}, 142, 0,  12, 3),
-    ("sentinel", "Sentinel", "Security auditor",         "🛡️", 7, 720, "active",
-     {"x": 8,  "y": 8},  89,  34, 9,  2),
-    ("axiom",    "Axiom",    "Code reviewer",            "🔍", 5, 430, "active",
-     {"x": 60, "y": 8},  76,  21, 7,  4),
-    ("pyro",     "Pyro",     "Python specialist",        "🐍", 4, 310, "idle",
-     {"x": 6,  "y": 62}, 54,  8,  4,  5),
-    ("quant",    "Quant",    "Trading analyst",          "📈", 6, 580, "idle",
-     {"x": 60, "y": 62}, 63,  5,  8,  3),
-    ("ghost",    "Ghost",    "Debugger",                 "👻", 3, 190, "idle",
-     {"x": 82, "y": 62}, 28,  12, 2,  6),
-    ("pixel",    "Pixel",    "Game developer",           "🎮", 3, 160, "idle",
-     {"x": 82, "y": 8},  22,  3,  1,  2),
-    ("forge",    "Forge",    "POD studio agent",         "⚒️", 0, 0,   "locked",
-     {"x": 36, "y": 62}, 0,   0,  0,  0),
-    # ── Real Claude Code agents (oracle / ledger / auto-docs / warden /
-    #    incident-responder). xp_max is derived from level by _xp_max_for_level,
-    #    so the level-up maths stays consistent. ──────────────────────────────
-    ("oracle",   "Oracle",   "Research analyst",         "🔭", 2, 0,   "idle",
-     {"x": 8,  "y": 36}, 0,   0,  0,  0),
-    ("ledger",   "Ledger",   "Trading analyst",          "📊", 3, 0,   "idle",
-     {"x": 82, "y": 36}, 0,   0,  0,  0),
-    ("auto-docs","Auto-Docs","Documentation writer",     "📝", 1, 0,   "idle",
-     {"x": 36, "y": 8},  0,   0,  0,  0),
-    ("warden",   "Warden",   "Deployment monitor",       "🗼", 4, 0,   "active",
-     {"x": 60, "y": 36}, 0,   0,  0,  0),
-    ("incident-responder", "Incident Responder", "Crisis handler", "🚨", 5, 0, "idle",
-     {"x": 36, "y": 62}, 0,   0,  0,  0),
-]
-
-# Daily mission pool. (title, description, xp_reward, target_agent_id)
-# get_today_missions() draws 3 of these at random per day so they rotate.
-_MISSION_TEMPLATES = [
-    ("Run a security audit", "Have Sentinel sweep the codebase for vulnerabilities.",
-     100, "sentinel"),
-    ("Deploy 2 agents in parallel", "Coordinate a parallel multi-agent run via Nexus.",
-     150, "nexus"),
-    ("Win a battle", "Have any agent win a head-to-head battle.", 200, None),
-    ("Research before you build", "Use Oracle to research a topic before writing code.",
-     100, "oracle"),
-    ("Check deployment health", "Use Warden to verify ASFA is online.",
-     75, "warden"),
-    ("Document a project", "Use Auto-Docs to generate docs for a project.",
-     100, "auto-docs"),
-]
-
-# How many missions to surface per day (drawn from _MISSION_TEMPLATES).
-DAILY_MISSION_COUNT = 3
-
-BATTLE_XP = 75  # XP awarded to the winner of a battle
-
-
-def _xp_max_for_level(level: int) -> int:
-    """XP needed to clear a level. Grows linearly so higher levels take longer."""
-    return (int(level) + 1) * 100
-
-
-def _ensure_agents_tables():
-    global _AGENTS_READY
-    if _AGENTS_READY:
-        return
-    stmts = [
-        """CREATE TABLE IF NOT EXISTS agents (
-            id TEXT PRIMARY KEY,
-            name TEXT NOT NULL,
-            role TEXT,
-            icon TEXT,
-            level INTEGER DEFAULT 0,
-            xp INTEGER DEFAULT 0,
-            xp_max INTEGER DEFAULT 100,
-            tasks_run INTEGER DEFAULT 0,
-            findings INTEGER DEFAULT 0,
-            status TEXT DEFAULT 'idle',
-            building_position TEXT,
-            battles_won INTEGER DEFAULT 0,
-            battles_lost INTEGER DEFAULT 0,
-            last_active TEXT DEFAULT (datetime('now'))
-        )""",
-        """CREATE TABLE IF NOT EXISTS agent_log (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            agent_id TEXT NOT NULL,
-            timestamp TEXT DEFAULT (datetime('now')),
-            message TEXT NOT NULL,
-            xp_earned INTEGER DEFAULT 0
-        )""",
-        """CREATE TABLE IF NOT EXISTS agent_battles (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            agent1_id TEXT,
-            agent2_id TEXT,
-            topic TEXT,
-            winner_id TEXT,
-            timestamp TEXT DEFAULT (datetime('now'))
-        )""",
-        """CREATE TABLE IF NOT EXISTS daily_missions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            title TEXT NOT NULL,
-            description TEXT,
-            xp_reward INTEGER DEFAULT 0,
-            completed INTEGER DEFAULT 0,
-            date TEXT NOT NULL,
-            agent_id TEXT
-        )""",
-    ]
-    with get_db() as conn:
-        cur = conn.cursor()
-        for stmt in stmts:
-            if USE_POSTGRES:
-                stmt = stmt.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
-                stmt = stmt.replace("datetime('now')", "NOW()")
-            cur.execute(stmt)
-    _AGENTS_READY = True
-
-
-def seed_agents():
-    """Insert the seed roster once. Idempotent — existing agents are left alone."""
-    _ensure_agents_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        for (aid, name, role, icon, level, xp, status, pos,
-             tasks, findings, won, lost) in _AGENT_SEED:
-            xp_max = _xp_max_for_level(level)
-            cols = ("id, name, role, icon, level, xp, xp_max, tasks_run, findings, "
-                    "status, building_position, battles_won, battles_lost")
-            vals = (aid, name, role, icon, level, xp, xp_max, tasks, findings,
-                    status, json.dumps(pos), won, lost)
-            placeholders = ",".join([ph] * 13)
-            if USE_POSTGRES:
-                cur.execute(
-                    f"INSERT INTO agents ({cols}) VALUES ({placeholders}) "
-                    f"ON CONFLICT (id) DO NOTHING", vals)
-            else:
-                cur.execute(
-                    f"INSERT OR IGNORE INTO agents ({cols}) VALUES ({placeholders})", vals)
-
-
-def init_agents_db():
-    """Create the Mission Control tables and seed the roster. Safe on every boot."""
-    _ensure_agents_tables()
-    seed_agents()
-
-
-# ── Agent reads ──────────────────────────────────────────────────────────────
-
-def _agent_row_to_dict(r) -> dict:
-    d = dict(r)
-    pos = d.get("building_position")
-    try:
-        d["building_position"] = json.loads(pos) if pos else {"x": 50, "y": 50}
-    except (TypeError, ValueError):
-        d["building_position"] = {"x": 50, "y": 50}
-    return d
-
-
-# Stable display order matching the seed roster.
-_AGENT_ORDER = {a[0]: i for i, a in enumerate(_AGENT_SEED)}
-
-
-def get_agents() -> list:
-    _ensure_agents_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT * FROM agents")
-        agents = [_agent_row_to_dict(r) for r in cur.fetchall()]
-    agents.sort(key=lambda a: _AGENT_ORDER.get(a["id"], 999))
-    return agents
-
-
-def get_agent(agent_id: str):
-    _ensure_agents_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"SELECT * FROM agents WHERE id = {ph}", (agent_id,))
-        row = cur.fetchone()
-        return _agent_row_to_dict(row) if row else None
-
-
-# ── Agent writes (XP / status / logs) ────────────────────────────────────────
-
-def add_agent_log(agent_id: str, message: str, xp_earned: int = 0):
-    _ensure_agents_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"INSERT INTO agent_log (agent_id, message, xp_earned) VALUES ({ph},{ph},{ph})",
-            (agent_id, message, int(xp_earned)))
-
-
-def get_agent_log(agent_id: str, limit: int = 20) -> list:
-    _ensure_agents_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT id, agent_id, timestamp, message, xp_earned FROM agent_log "
-            f"WHERE agent_id = {ph} ORDER BY id DESC LIMIT {ph}",
-            (agent_id, limit))
-        return [dict(r) for r in cur.fetchall()]
-
-
-def award_agent_xp(agent_id: str, amount: int, message: str = None) -> dict:
-    """Add XP to an agent, rolling over level-ups. Bumps last_active and writes a
-    log line. Returns {agent, leveled_up, levels_gained} or {error}."""
-    _ensure_agents_tables()
-    agent = get_agent(agent_id)
-    if not agent:
-        return {"error": "unknown agent"}
-    amount = int(amount)
-    level = int(agent["level"])
-    xp = int(agent["xp"]) + amount
-    xp_max = int(agent["xp_max"]) or _xp_max_for_level(level)
-    levels_gained = 0
-    # Roll forward through as many level-ups as the XP covers.
-    while xp >= xp_max:
-        xp -= xp_max
-        level += 1
-        levels_gained += 1
-        xp_max = _xp_max_for_level(level)
-    now = datetime.now().isoformat()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"UPDATE agents SET level={ph}, xp={ph}, xp_max={ph}, last_active={ph} "
-            f"WHERE id={ph}",
-            (level, xp, xp_max, now, agent_id))
-    if message:
-        add_agent_log(agent_id, message, amount)
-    if levels_gained:
-        add_agent_log(agent_id, f"⬆️ Leveled up to L{level}!", 0)
-    return {"agent": get_agent(agent_id), "leveled_up": levels_gained > 0,
-            "levels_gained": levels_gained, "xp_awarded": amount}
-
-
-def set_agent_status(agent_id: str, status: str) -> dict:
-    _ensure_agents_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"UPDATE agents SET status={ph}, last_active={ph} WHERE id={ph}",
-            (status, datetime.now().isoformat(), agent_id))
-    return get_agent(agent_id)
-
-
-def toggle_agent_status(agent_id: str) -> dict:
-    """Flip active⇄idle. Locked agents stay locked (must be unlocked elsewhere)."""
-    agent = get_agent(agent_id)
-    if not agent:
-        return {"error": "unknown agent"}
-    if agent["status"] == "locked":
-        return agent
-    new_status = "idle" if agent["status"] == "active" else "active"
-    return set_agent_status(agent_id, new_status)
-
-
-def increment_agent_tasks(agent_id: str, n: int = 1):
-    _ensure_agents_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"UPDATE agents SET tasks_run = tasks_run + {ph} WHERE id = {ph}",
-            (int(n), agent_id))
-
-
-# ── Battles ──────────────────────────────────────────────────────────────────
-
-def create_battle(agent1_id: str, agent2_id: str, topic: str, winner_id: str,
-                  xp: int = BATTLE_XP) -> dict:
-    """Record a battle, update win/loss records, and award XP to the winner."""
-    _ensure_agents_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"INSERT INTO agent_battles (agent1_id, agent2_id, topic, winner_id) "
-            f"VALUES ({ph},{ph},{ph},{ph})",
-            (agent1_id, agent2_id, topic, winner_id))
-        loser_id = agent2_id if winner_id == agent1_id else agent1_id
-        cur.execute(f"UPDATE agents SET battles_won = battles_won + 1 WHERE id = {ph}",
-                    (winner_id,))
-        cur.execute(f"UPDATE agents SET battles_lost = battles_lost + 1 WHERE id = {ph}",
-                    (loser_id,))
-    award = award_agent_xp(
-        winner_id, xp, f"⚔️ Won a battle over '{topic}'")
-    return {"winner_id": winner_id, "loser_id": loser_id, "topic": topic,
-            "xp_awarded": xp, "result": award}
-
-
-def get_recent_battles(limit: int = 10) -> list:
-    _ensure_agents_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT * FROM agent_battles ORDER BY id DESC LIMIT {ph}", (limit,))
-        return [dict(r) for r in cur.fetchall()]
-
-
-# ── Daily missions ───────────────────────────────────────────────────────────
-
-def get_today_missions() -> list:
-    """Return today's missions, auto-generating the 3 defaults on first call."""
-    _ensure_agents_tables()
-    today = datetime.now().strftime("%Y-%m-%d")
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"SELECT COUNT(*) AS n FROM daily_missions WHERE date = {ph}", (today,))
-        row = cur.fetchone()
-        count = (row["n"] if row else 0) or 0
-        if count == 0:
-            # Draw a fresh, stable set of missions for the day. Seeding by date
-            # keeps the same 3 for the whole day across workers/restarts while
-            # still rotating day-to-day.
-            pool = list(_MISSION_TEMPLATES)
-            rng = random.Random(today)
-            picks = rng.sample(pool, min(DAILY_MISSION_COUNT, len(pool)))
-            for title, desc, reward, agent_id in picks:
-                cur.execute(
-                    f"INSERT INTO daily_missions (title, description, xp_reward, date, agent_id) "
-                    f"VALUES ({ph},{ph},{ph},{ph},{ph})",
-                    (title, desc, reward, today, agent_id))
-        cur.execute(
-            f"SELECT * FROM daily_missions WHERE date = {ph} ORDER BY id", (today,))
-        return [dict(r) for r in cur.fetchall()]
-
-
-def complete_mission(mission_id: int) -> dict:
-    """Mark a mission complete (idempotent) and award its XP to the target agent."""
-    _ensure_agents_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"SELECT * FROM daily_missions WHERE id = {ph}", (mission_id,))
-        row = cur.fetchone()
-        if not row:
-            return {"error": "unknown mission"}
-        mission = dict(row)
-        if mission.get("completed"):
-            return {"mission": mission, "already_completed": True}
-        cur.execute(f"UPDATE daily_missions SET completed = 1 WHERE id = {ph}", (mission_id,))
-    award = None
-    if mission.get("agent_id") and mission.get("xp_reward"):
-        award = award_agent_xp(
-            mission["agent_id"], mission["xp_reward"],
-            f"🎯 Completed mission: {mission['title']}")
-    mission["completed"] = 1
-    return {"mission": mission, "award": award}
 
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -3442,10 +2587,6 @@ def get_scout_jobs(location=None, new_only=False, archived=None) -> list:
 # only drift from it.
 JOB_ACTIVE_DAYS = 14
 
-# Upper bound on one bulk delete, so a malformed or hostile payload can't build
-# an unbounded IN (...) list.
-MAX_BULK_DELETE = 500
-
 
 def archive_stale_scout_jobs(days: int = JOB_ACTIVE_DAYS, now=None) -> int:
     """Archive every active job found more than `days` ago. Returns the count.
@@ -3469,35 +2610,6 @@ def archive_stale_scout_jobs(days: int = JOB_ACTIVE_DAYS, now=None) -> int:
             f"WHERE archived_at IS NULL AND found_date IS NOT NULL "
             f"AND found_date <> '' AND found_date < {ph}",
             (stamp, cutoff))
-        return cur.rowcount if cur.rowcount and cur.rowcount > 0 else 0
-
-
-def delete_scout_jobs(job_ids, archived_only: bool = True) -> int:
-    """Hard-delete jobs by id. Returns the number of rows actually removed.
-
-    `archived_only` (the default) is the guard rail behind the history screen's
-    bulk delete: an id that is still active is ignored rather than destroyed, so
-    a stale page or a wrong id can't wipe live listings. Non-integer ids are
-    dropped here too — callers validate first, this is defence in depth.
-    """
-    _ensure_scout_tables()
-    ids = []
-    for jid in (job_ids or []):
-        try:
-            ids.append(int(jid))
-        except (TypeError, ValueError):
-            continue
-    ids = list(dict.fromkeys(ids))[:MAX_BULK_DELETE]
-    if not ids:
-        return 0
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        marks = ",".join([ph] * len(ids))
-        where = f"id IN ({marks})"
-        if archived_only:
-            where += " AND archived_at IS NOT NULL"
-        cur.execute(f"DELETE FROM scout_jobs WHERE {where}", tuple(ids))
         return cur.rowcount if cur.rowcount and cur.rowcount > 0 else 0
 
 
@@ -3712,138 +2824,6 @@ def get_scout_pipeline_job(pid):
         return dict(r) if r else None
 
 
-def find_scout_job_description(job_url=None, title=None, company=None):
-    """Best-effort lookup of a scraped job's description text for CV analysis:
-    match a scout_jobs row by url first, else by title+company. Returns the
-    description string or None."""
-    _ensure_scout_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        if job_url:
-            cur.execute(f"SELECT description FROM scout_jobs WHERE url = {ph} "
-                        f"AND description IS NOT NULL AND description <> '' LIMIT 1", (job_url,))
-            r = cur.fetchone()
-            if r and r["description"]:
-                return r["description"]
-        if title and company:
-            cur.execute(f"SELECT description FROM scout_jobs WHERE title = {ph} AND company = {ph} "
-                        f"AND description IS NOT NULL AND description <> '' LIMIT 1", (title, company))
-            r = cur.fetchone()
-            if r and r["description"]:
-                return r["description"]
-    return None
-
-
-def save_cv_match(pid, score, missing_keywords, analyzed_at):
-    """Persist a CV-match result on a pipeline row. missing_keywords is stored as
-    a JSON array string. Returns the updated row, or None if the id is unknown."""
-    _ensure_scout_tables()
-    if not get_scout_pipeline_job(pid):
-        return None
-    missing_json = json.dumps(missing_keywords or [])
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"UPDATE scout_pipeline SET cv_match_score = {ph}, missing_keywords = {ph}, "
-            f"match_analysis_at = {ph} WHERE id = {ph}",
-            (int(score), missing_json, analyzed_at, pid))
-    return get_scout_pipeline_job(pid)
-
-
-def cv_match_cache_get(cv_hash, job_hash):
-    """Return a cached CV-match result for this (cv_hash, job_hash) pair, or None.
-    Result shape: {"score": int, "missing": [..], "created_at": str}."""
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT score, missing_keywords, created_at FROM cv_match_cache "
-            f"WHERE cv_hash = {ph} AND job_hash = {ph}", (cv_hash, job_hash))
-        r = cur.fetchone()
-        if not r:
-            return None
-        try:
-            missing = json.loads(r["missing_keywords"] or "[]")
-        except (ValueError, TypeError):
-            missing = []
-        return {"score": int(r["score"]), "missing": missing,
-                "created_at": r["created_at"]}
-
-
-def cv_match_cache_set(cv_hash, job_hash, score, missing_keywords):
-    """Upsert a CV-match result into the cache. missing_keywords stored as JSON."""
-    missing_json = json.dumps(missing_keywords or [])
-    created_at = datetime.now().isoformat()
-    with get_db() as conn:
-        cur = conn.cursor()
-        if USE_POSTGRES:
-            cur.execute(
-                "INSERT INTO cv_match_cache (cv_hash, job_hash, score, "
-                "missing_keywords, created_at) VALUES (%s,%s,%s,%s,%s) "
-                "ON CONFLICT (cv_hash, job_hash) DO UPDATE SET score = EXCLUDED.score, "
-                "missing_keywords = EXCLUDED.missing_keywords, created_at = EXCLUDED.created_at",
-                (cv_hash, job_hash, int(score), missing_json, created_at))
-        else:
-            cur.execute(
-                "INSERT OR REPLACE INTO cv_match_cache (cv_hash, job_hash, score, "
-                "missing_keywords, created_at) VALUES (?,?,?,?,?)",
-                (cv_hash, job_hash, int(score), missing_json, created_at))
-
-
-def log_claude_call(endpoint, input_tokens=None, output_tokens=None,
-                    cache_read_tokens=None, cache_creation_tokens=None,
-                    cached_locally=0):
-    """Record one Claude API call for telemetry (Tier 5 Part 4). Pass NULL tokens
-    for a local cache hit (cached_locally=1) or when usage is unavailable. Never
-    raises into callers — telemetry must not break a feature."""
-    created_at = datetime.now().isoformat()
-    try:
-        with get_db() as conn:
-            cur = conn.cursor()
-            ph = "%s" if USE_POSTGRES else "?"
-            cur.execute(
-                f"INSERT INTO claude_api_calls (endpoint, input_tokens, output_tokens, "
-                f"cache_read_tokens, cache_creation_tokens, cached_locally, created_at) "
-                f"VALUES ({ph},{ph},{ph},{ph},{ph},{ph},{ph})",
-                (endpoint, input_tokens, output_tokens, cache_read_tokens,
-                 cache_creation_tokens, int(cached_locally or 0), created_at))
-    except Exception:
-        pass
-
-
-def claude_usage_summary(days=30):
-    """Per-endpoint Claude usage over the last `days`. Returns
-    {days, per_endpoint: [{endpoint, calls, cached_hits, input_tokens_sum,
-    output_tokens_sum}], total: {...}}. `calls` counts every logged row;
-    `cached_hits` is the local-cache subset (so real calls = calls - cached_hits)."""
-    since = (datetime.now() - timedelta(days=int(days))).isoformat()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT endpoint, COUNT(*) AS calls, "
-            f"SUM(CASE WHEN cached_locally = 1 THEN 1 ELSE 0 END) AS cached_hits, "
-            f"COALESCE(SUM(input_tokens), 0) AS input_tokens_sum, "
-            f"COALESCE(SUM(output_tokens), 0) AS output_tokens_sum "
-            f"FROM claude_api_calls WHERE created_at >= {ph} "
-            f"GROUP BY endpoint ORDER BY calls DESC", (since,))
-        rows = [dict(r) for r in cur.fetchall()]
-    per, total = [], {"calls": 0, "cached_hits": 0,
-                      "input_tokens_sum": 0, "output_tokens_sum": 0}
-    for r in rows:
-        item = {"endpoint": r["endpoint"],
-                "calls": int(r["calls"] or 0),
-                "cached_hits": int(r["cached_hits"] or 0),
-                "input_tokens_sum": int(r["input_tokens_sum"] or 0),
-                "output_tokens_sum": int(r["output_tokens_sum"] or 0)}
-        for k in total:
-            total[k] += item[k]
-        per.append(item)
-    return {"days": int(days), "per_endpoint": per, "total": total}
-
-
 def add_scout_pipeline_job(job_title, company, job_url=None, location=None,
                            source=None, stage="saved", notes=None, cv_version=None):
     """Add a job to the pipeline. Returns the new row id."""
@@ -3968,44 +2948,6 @@ def upsert_scout_pipeline_for_listing(job_title, company, job_url=None,
 
     return (update_scout_pipeline(existing["id"], stage=stage)
             or get_scout_pipeline_job(existing["id"]))
-
-
-def delete_scout_pipeline(pid) -> bool:
-    _ensure_scout_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"DELETE FROM scout_pipeline WHERE id = {ph}", (pid,))
-        return cur.rowcount > 0
-
-
-def get_scout_pipeline_stage_counts() -> dict:
-    """{stage: count} across all five stages (zero-filled)."""
-    _ensure_scout_tables()
-    counts = {s: 0 for s in SCOUT_ALL_STAGES}
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT stage, COUNT(*) AS n FROM scout_pipeline GROUP BY stage")
-        for r in cur.fetchall():
-            r = dict(r)
-            if r["stage"] in counts:
-                counts[r["stage"]] = r["n"]
-    return counts
-
-
-def get_scout_pipeline_reminders(days: int = 7) -> list:
-    """Applications that have sat in 'applied' for >= `days` days with no stage
-    change since — i.e. worth a follow-up nudge. Newest-applied first."""
-    _ensure_scout_tables()
-    cutoff = (date.today() - timedelta(days=days)).isoformat()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT * FROM scout_pipeline WHERE stage = 'applied' "
-            f"AND date_applied IS NOT NULL AND date_applied <= {ph} "
-            f"ORDER BY date_applied ASC", (cutoff,))
-        return [dict(r) for r in cur.fetchall()]
 
 
 # ── The roles read model's two queries ─────────────────────────────────────
@@ -4288,27 +3230,6 @@ def scout_detail_candidate(external_ref: str) -> dict:
     out["url"] = row.get("url") or ""
     fetched = row.get("fetched_at")
     out["fresh"] = bool(fetched and str(fetched) >= _detail_cutoff())
-    return out
-
-
-def count_scout_job_details() -> dict:
-    """{"total": N, "by_status": {...}, "stale": N} — for the fetch report."""
-    _ensure_scout_tables()
-    cutoff = (datetime.now() - timedelta(hours=DETAIL_CACHE_HOURS)
-              ).strftime("%Y-%m-%d %H:%M:%S")
-    ph = "%s" if USE_POSTGRES else "?"
-    out = {"total": 0, "by_status": {}, "stale": 0}
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT fetch_status, COUNT(*) AS n "
-                    "FROM scout_job_details GROUP BY fetch_status")
-        for r in cur.fetchall():
-            d = dict(r)
-            out["by_status"][d["fetch_status"] or "(none)"] = d["n"]
-        out["total"] = sum(out["by_status"].values())
-        cur.execute(f"SELECT COUNT(*) AS n FROM scout_job_details "
-                    f"WHERE fetched_at < {ph}", (cutoff,))
-        out["stale"] = dict(cur.fetchone())["n"]
     return out
 
 
@@ -4937,78 +3858,20 @@ def init_scout_pipeline():
 
 
 # ════════════════════════════════════════════════════════════════════════════
-# AGENT DATA LAYER — three-tier memory, audit trail, error budgets
-# Phase 3: the data layer that makes ASFA agents intelligent. Self-initialising,
-# same pattern as Mission Control / scout / supplements: idempotent CREATE on
-# first use plus a one-time seed, so it works on SQLite and a fresh Postgres.
-# Nothing here touches existing tables.
+# WHAT ASFA DID — a log of scans and scheduled jobs that shows if it was altered
 # ════════════════════════════════════════════════════════════════════════════
 
-_AGENT_DATA_READY = False
-
-# Logical ASFA agents tracked by the data layer. These are the background jobs /
-# features that act on the user's behalf. Error budgets are initialised for all
-# of them at startup.
-AGENT_IDS = [
-    "scout",          # part-time job hunter (scout.scan)
-    "sentinel",       # proactive / predictive alerts
-    "quant_bot",      # trading bot poll
-    "briefing",       # morning briefing
-    "hydration",      # water intake + nudges
-    "health",         # health endpoint monitor
-    "obsidian",       # vault sync
-    "backup",         # DB backup
-    "summary",        # daily summary
-    "supplement",     # supplement reminders
-    "weekly_review",  # weekly review
-    "reflection",     # end-of-day reflection prompt
-    "insights",       # insight generation
-]
-
-# Known relationships between agents (directed). Seeded once at startup.
-_RELATIONSHIP_SEED = [
-    ("scout", "sentinel", "triggers", "Scout alerts Sentinel on new job matches", 0.8),
-    ("sentinel", "briefing", "triggers", "Sentinel feeds alerts into Morning Briefing", 0.9),
-    ("quant_bot", "sentinel", "triggers", "Quant bot alerts Sentinel on trade signals", 0.7),
-    ("briefing", "obsidian", "collaborates", "Briefing data synced to Obsidian vault", 0.6),
-    ("hydration", "sentinel", "monitors", "Sentinel monitors hydration compliance", 0.5),
-    ("health", "sentinel", "monitors", "Sentinel monitors health endpoint", 0.9),
-]
+_AUDIT_READY = False
 
 
-def _ensure_agent_data_tables():
-    global _AGENT_DATA_READY
-    if _AGENT_DATA_READY:
+def _ensure_audit_table():
+    global _AUDIT_READY
+    if _AUDIT_READY:
         return
-    stmts = [
-        """CREATE TABLE IF NOT EXISTS agent_memory_episodic (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            agent_id TEXT NOT NULL,
-            event_type TEXT NOT NULL,
-            summary TEXT NOT NULL,
-            payload TEXT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )""",
-        """CREATE TABLE IF NOT EXISTS agent_memory_reflective (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            agent_id TEXT NOT NULL,
-            period TEXT NOT NULL,
-            summary TEXT NOT NULL,
-            stats TEXT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )""",
-        """CREATE TABLE IF NOT EXISTS agent_memory_relationship (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            agent_id TEXT NOT NULL,
-            related_agent_id TEXT NOT NULL,
-            relationship_type TEXT NOT NULL,
-            description TEXT,
-            strength REAL DEFAULT 1.0,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE(agent_id, related_agent_id, relationship_type)
-        )""",
-        """CREATE TABLE IF NOT EXISTS agent_audit_log (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute(f"""CREATE TABLE IF NOT EXISTS agent_audit_log (
+            id {"SERIAL PRIMARY KEY" if USE_POSTGRES else "INTEGER PRIMARY KEY AUTOINCREMENT"},
             agent_id TEXT NOT NULL,
             action TEXT NOT NULL,
             reason TEXT,
@@ -5016,83 +3879,15 @@ def _ensure_agent_data_tables():
             details TEXT,
             duration_ms INTEGER,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )""",
-        """CREATE TABLE IF NOT EXISTS agent_error_budgets (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            agent_id TEXT NOT NULL UNIQUE,
-            target_success_rate REAL DEFAULT 0.95,
-            window_days INTEGER DEFAULT 7,
-            total_runs INTEGER DEFAULT 0,
-            successful_runs INTEGER DEFAULT 0,
-            last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )""",
-        """CREATE TABLE IF NOT EXISTS agent_energy (
-            agent_id TEXT PRIMARY KEY,
-            energy REAL DEFAULT 100.0,
-            last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )""",
-        # Phase 5: control surfaces — skill registry, plans, execution results.
-        """CREATE TABLE IF NOT EXISTS agent_skills (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            agent_id TEXT NOT NULL,
-            skill_name TEXT NOT NULL,
-            description TEXT NOT NULL,
-            input_schema TEXT,
-            output_schema TEXT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE(agent_id, skill_name)
-        )""",
-        """CREATE TABLE IF NOT EXISTS execution_plans (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            plan_id TEXT UNIQUE NOT NULL,
-            user_request TEXT NOT NULL,
-            decomposition TEXT,
-            status TEXT DEFAULT 'pending_approval',
-            reasoning TEXT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            approved_at TIMESTAMP,
-            completed_at TIMESTAMP
-        )""",
-        """CREATE TABLE IF NOT EXISTS plan_executions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            plan_id TEXT NOT NULL,
-            step_index INTEGER NOT NULL,
-            agent_id TEXT NOT NULL,
-            skill_name TEXT NOT NULL,
-            input_params TEXT,
-            output TEXT,
-            status TEXT,
-            error TEXT,
-            duration_ms INTEGER,
-            executed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )""",
-        # Per-agent skill allowlist enforced in execute_skill. agent_id is TEXT
-        # to match agents.id / agent_skills.agent_id (ids are "nexus", "scout",
-        # …, not integers). Absence of a row means allowed (default-allow); only
-        # an explicit allowed=FALSE row blocks a skill. BOOLEAN DEFAULT TRUE is
-        # valid in both SQLite (TRUE == 1) and Postgres.
-        """CREATE TABLE IF NOT EXISTS agent_access_rules (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            agent_id TEXT NOT NULL,
-            skill_name TEXT NOT NULL,
-            allowed BOOLEAN DEFAULT TRUE,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE(agent_id, skill_name)
-        )""",
-    ]
-    with get_db() as conn:
-        cur = conn.cursor()
-        for stmt in stmts:
-            if USE_POSTGRES:
-                stmt = stmt.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
-            cur.execute(stmt)
-        # Tier 3 Part 1: tamper-evident hash chain over the audit log. Added as
-        # idempotent ALTERs (not baked into CREATE) so existing rows on a live
-        # Postgres/SQLite pick them up without a table rebuild. Both start NULL
-        # and are filled by _backfill_audit_chain() oldest→newest on first boot.
+        )""")
         _add_column(cur, "agent_audit_log", "prev_hash", "TEXT")
         _add_column(cur, "agent_audit_log", "entry_hash", "TEXT")
-    _AGENT_DATA_READY = True
+    _AUDIT_READY = True
+
+
+def init_audit_log():
+    _ensure_audit_table()
+    _backfill_audit_chain()
 
 
 def _json_or_none(value):
@@ -5105,134 +3900,6 @@ def _json_or_none(value):
         return json.dumps(value)
     except (TypeError, ValueError):
         return str(value)
-
-
-# ── Episodic memory ────────────────────────────────────────────────────────────
-
-def log_episodic(agent_id, event_type, summary, payload=None):
-    """Log an episodic memory event for an agent."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"INSERT INTO agent_memory_episodic (agent_id, event_type, summary, payload) "
-            f"VALUES ({ph},{ph},{ph},{ph})",
-            (agent_id, event_type, summary, _json_or_none(payload)))
-
-
-def get_episodic(agent_id, limit=20):
-    """Get recent episodic memories for an agent (newest first)."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT * FROM agent_memory_episodic WHERE agent_id = {ph} "
-            f"ORDER BY id DESC LIMIT {ph}",
-            (agent_id, limit))
-        return [dict(r) for r in cur.fetchall()]
-
-
-def get_all_episodic(limit=50):
-    """Get recent episodic memories across all agents (newest first)."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT * FROM agent_memory_episodic ORDER BY id DESC LIMIT {ph}",
-            (limit,))
-        return [dict(r) for r in cur.fetchall()]
-
-
-# ── Reflective memory ──────────────────────────────────────────────────────────
-# NOTE: named save_agent_reflection / get_agent_reflections to avoid colliding
-# with the existing user-facing save_reflection / get_reflections helpers above.
-
-def save_agent_reflection(agent_id, period, summary, stats=None):
-    """Save a reflective summary for an agent."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"INSERT INTO agent_memory_reflective (agent_id, period, summary, stats) "
-            f"VALUES ({ph},{ph},{ph},{ph})",
-            (agent_id, period, summary, _json_or_none(stats)))
-
-
-def get_agent_reflections(agent_id, period='daily', limit=7):
-    """Get recent reflections for an agent (newest first)."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT * FROM agent_memory_reflective WHERE agent_id = {ph} AND period = {ph} "
-            f"ORDER BY id DESC LIMIT {ph}",
-            (agent_id, period, limit))
-        return [dict(r) for r in cur.fetchall()]
-
-
-# ── Relationship memory ────────────────────────────────────────────────────────
-
-def upsert_relationship(agent_id, related_agent_id, relationship_type,
-                        description=None, strength=1.0):
-    """Create or update a relationship between two agents (idempotent)."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        if USE_POSTGRES:
-            cur.execute(
-                "INSERT INTO agent_memory_relationship "
-                "(agent_id, related_agent_id, relationship_type, description, strength) "
-                "VALUES (%s,%s,%s,%s,%s) "
-                "ON CONFLICT (agent_id, related_agent_id, relationship_type) "
-                "DO UPDATE SET description=%s, strength=%s, updated_at=NOW()",
-                (agent_id, related_agent_id, relationship_type, description, strength,
-                 description, strength))
-        else:
-            cur.execute(
-                "UPDATE agent_memory_relationship "
-                "SET description=?, strength=?, updated_at=CURRENT_TIMESTAMP "
-                "WHERE agent_id=? AND related_agent_id=? AND relationship_type=?",
-                (description, strength, agent_id, related_agent_id, relationship_type))
-            if cur.rowcount == 0:
-                cur.execute(
-                    "INSERT INTO agent_memory_relationship "
-                    "(agent_id, related_agent_id, relationship_type, description, strength) "
-                    "VALUES (?,?,?,?,?)",
-                    (agent_id, related_agent_id, relationship_type, description, strength))
-
-
-def get_relationships(agent_id):
-    """Get all relationships originating from an agent."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT * FROM agent_memory_relationship WHERE agent_id = {ph} ORDER BY id",
-            (agent_id,))
-        return [dict(r) for r in cur.fetchall()]
-
-
-def get_all_relationships():
-    """Get all agent relationships (for network visualization later)."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT * FROM agent_memory_relationship ORDER BY id")
-        return [dict(r) for r in cur.fetchall()]
-
-
-def seed_relationships():
-    """Seed the known agent relationships once. Idempotent via upsert."""
-    _ensure_agent_data_tables()
-    for r in _RELATIONSHIP_SEED:
-        upsert_relationship(*r)
 
 
 # ── Audit trail (tamper-evident hash chain, Tier 3 Part 1) ──────────────────────
@@ -5274,7 +3941,7 @@ def _compute_audit_hash(prev_hash, ts, agent_id, action, details) -> str:
 def log_audit(agent_id, action, outcome, reason=None, details=None, duration_ms=None):
     """Log an agent action to the audit trail, extending the tamper-evident hash
     chain. Serialised across threads so concurrent writes can't fork the chain."""
-    _ensure_agent_data_tables()
+    _ensure_audit_table()
     details_json = _json_or_none(details)
     # Second-precision timestamp we control, so the value we hash is exactly what
     # the DB stores and returns on read-back (round-trips cleanly on both engines).
@@ -5307,7 +3974,7 @@ def _backfill_audit_chain(batch_size: int = 500) -> int:
     in batches. Only touches rows where entry_hash IS NULL — already-chained rows
     are immutable, so this is a no-op after the first run and (crucially) never
     recomputes over tampering, which would hide it. Returns rows hashed."""
-    _ensure_agent_data_tables()
+    _ensure_audit_table()
     hashed = 0
     with _AUDIT_WRITE_LOCK:
         with get_db() as conn:
@@ -5348,7 +4015,7 @@ def verify_audit_chain(batch_size: int = 500) -> dict:
     valid iff every stored entry_hash matches. Streamed in batches so a large
     table doesn't load into memory at once.
     Returns {valid, total_entries, first_broken_id}."""
-    _ensure_agent_data_tables()
+    _ensure_audit_table()
     with get_db() as conn:
         cur = conn.cursor()
         ph = "%s" if USE_POSTGRES else "?"
@@ -5376,38 +4043,9 @@ def verify_audit_chain(batch_size: int = 500) -> dict:
     return {"valid": True, "total_entries": total, "first_broken_id": None}
 
 
-def get_recent_audit_activity(minutes: int = 10) -> dict:
-    """Latest audit action per agent, kept only if it landed within the last
-    `minutes`. Drives Mission Control's live "who's working right now" view
-    (Tier 3 Part 4). One query: MAX(id) per agent (id is monotonic with insertion
-    time). Returns {agent_id: {action, created_at, minutes_ago}}."""
-    _ensure_agent_data_tables()
-    out = {}
-    now = datetime.now()
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute(
-            "SELECT a.agent_id, a.action, a.created_at FROM agent_audit_log a "
-            "JOIN (SELECT agent_id, MAX(id) AS mid FROM agent_audit_log GROUP BY agent_id) b "
-            "ON a.id = b.mid")
-        for r in cur.fetchall():
-            r = dict(r)
-            ts = _audit_ts_str(r["created_at"])
-            try:
-                when = datetime.strptime(ts[:19], "%Y-%m-%d %H:%M:%S")
-            except (ValueError, TypeError):
-                continue
-            mins = (now - when).total_seconds() / 60.0
-            if 0 <= mins <= minutes:
-                out[r["agent_id"]] = {
-                    "action": r["action"], "created_at": ts,
-                    "minutes_ago": round(mins, 1)}
-    return out
-
-
 def get_audit_log(agent_id=None, limit=50):
     """Get audit log entries, optionally filtered by agent (newest first)."""
-    _ensure_agent_data_tables()
+    _ensure_audit_table()
     with get_db() as conn:
         cur = conn.cursor()
         ph = "%s" if USE_POSTGRES else "?"
@@ -5421,558 +4059,6 @@ def get_audit_log(agent_id=None, limit=50):
                 f"SELECT * FROM agent_audit_log ORDER BY id DESC LIMIT {ph}",
                 (limit,))
         return [dict(r) for r in cur.fetchall()]
-
-
-# ── Error budgets ──────────────────────────────────────────────────────────────
-
-def init_error_budget(agent_id, target_success_rate=0.95, window_days=7):
-    """Initialize error budget for an agent (idempotent — leaves existing rows)."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        if USE_POSTGRES:
-            cur.execute(
-                "INSERT INTO agent_error_budgets (agent_id, target_success_rate, window_days) "
-                "VALUES (%s,%s,%s) ON CONFLICT (agent_id) DO NOTHING",
-                (agent_id, target_success_rate, window_days))
-        else:
-            cur.execute(
-                "INSERT OR IGNORE INTO agent_error_budgets "
-                "(agent_id, target_success_rate, window_days) VALUES (?,?,?)",
-                (agent_id, target_success_rate, window_days))
-
-
-def update_error_budget(agent_id, success: bool):
-    """Record a run result and update the error budget. Auto-inits if missing."""
-    _ensure_agent_data_tables()
-    init_error_budget(agent_id)
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        inc = 1 if success else 0
-        if USE_POSTGRES:
-            cur.execute(
-                "UPDATE agent_error_budgets SET total_runs = total_runs + 1, "
-                "successful_runs = successful_runs + %s, last_updated = NOW() "
-                "WHERE agent_id = %s",
-                (inc, agent_id))
-        else:
-            cur.execute(
-                "UPDATE agent_error_budgets SET total_runs = total_runs + 1, "
-                "successful_runs = successful_runs + ?, last_updated = CURRENT_TIMESTAMP "
-                "WHERE agent_id = ?",
-                (inc, agent_id))
-
-
-def _budget_with_health(row) -> dict:
-    """Enrich an error-budget row with current_rate and health."""
-    d = dict(row)
-    total = int(d.get("total_runs") or 0)
-    ok = int(d.get("successful_runs") or 0)
-    target = float(d.get("target_success_rate") or 0.95)
-    rate = (ok / total) if total else 1.0
-    if rate >= target:
-        health = "healthy"
-    elif rate >= target - 0.10:
-        health = "warning"
-    else:
-        health = "critical"
-    d["current_rate"] = round(rate, 4)
-    d["target"] = target
-    d["health"] = health
-    return d
-
-
-def get_error_budget(agent_id):
-    """Get current error budget status for an agent (with current_rate + health)."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT * FROM agent_error_budgets WHERE agent_id = {ph}", (agent_id,))
-        row = cur.fetchone()
-        return _budget_with_health(row) if row else None
-
-
-def get_all_error_budgets():
-    """Get error budget status for all agents (with current_rate + health)."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT * FROM agent_error_budgets ORDER BY agent_id")
-        return [_budget_with_health(r) for r in cur.fetchall()]
-
-
-def get_budget_health(agent_id):
-    """Returns 'healthy', 'warning', or 'critical' for an agent's error budget.
-
-    healthy  = current_rate >= target
-    warning  = current_rate >= target - 0.10
-    critical = current_rate <  target - 0.10
-    An agent with no recorded runs is treated as healthy.
-    """
-    budget = get_error_budget(agent_id)
-    return budget["health"] if budget else "healthy"
-
-
-# ── Energy economy ─────────────────────────────────────────────────────────────
-# Phase 4: each agent has an energy reserve (0-100) that rises on success and
-# falls on failure/skip, giving a quick at-a-glance morale/health signal.
-
-def init_energy(agent_id, starting_energy=100.0):
-    """Initialize energy for an agent (idempotent — leaves existing rows)."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        if USE_POSTGRES:
-            cur.execute(
-                "INSERT INTO agent_energy (agent_id, energy) VALUES (%s,%s) "
-                "ON CONFLICT (agent_id) DO NOTHING",
-                (agent_id, float(starting_energy)))
-        else:
-            cur.execute(
-                "INSERT OR IGNORE INTO agent_energy (agent_id, energy) VALUES (?,?)",
-                (agent_id, float(starting_energy)))
-
-
-def get_energy(agent_id):
-    """Get current energy row for an agent ({agent_id, energy, last_updated}) or
-    None if it has never been initialised."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"SELECT * FROM agent_energy WHERE agent_id = {ph}", (agent_id,))
-        row = cur.fetchone()
-        return dict(row) if row else None
-
-
-def update_energy(agent_id, delta: float):
-    """Add or subtract energy from an agent (auto-inits if missing), clamped to
-    0-100. Convention: +5 on success, -10 on failure, -2 on skip/timeout.
-    Returns the new energy level."""
-    _ensure_agent_data_tables()
-    init_energy(agent_id)
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"SELECT energy FROM agent_energy WHERE agent_id = {ph}", (agent_id,))
-        row = cur.fetchone()
-        current = float(row["energy"]) if row and row["energy"] is not None else 100.0
-        new_energy = max(0.0, min(100.0, current + float(delta)))
-        if USE_POSTGRES:
-            cur.execute(
-                "UPDATE agent_energy SET energy = %s, last_updated = NOW() "
-                "WHERE agent_id = %s",
-                (new_energy, agent_id))
-        else:
-            cur.execute(
-                "UPDATE agent_energy SET energy = ?, last_updated = CURRENT_TIMESTAMP "
-                "WHERE agent_id = ?",
-                (new_energy, agent_id))
-    return new_energy
-
-
-def get_all_energy():
-    """Get energy levels for all agents (ordered by agent_id)."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT * FROM agent_energy ORDER BY agent_id")
-        return [dict(r) for r in cur.fetchall()]
-
-
-# ════════════════════════════════════════════════════════════════════════════
-# CONTROL SURFACES — skill registry, execution plans, plan results
-# Phase 5: gives ASFA agents a declared capability surface (skills), and a
-# user-request → decomposed plan → approval → execution audit chain. Same
-# self-initialising idempotent pattern as the rest of the agent data layer.
-# ════════════════════════════════════════════════════════════════════════════
-
-# ── Skill registry ─────────────────────────────────────────────────────────────
-
-def register_skill(agent_id, skill_name, description, input_schema=None, output_schema=None):
-    """Register a skill for an agent (idempotent on agent_id + skill_name)."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        if USE_POSTGRES:
-            cur.execute(
-                "INSERT INTO agent_skills "
-                "(agent_id, skill_name, description, input_schema, output_schema) "
-                "VALUES (%s,%s,%s,%s,%s) "
-                "ON CONFLICT (agent_id, skill_name) DO UPDATE SET "
-                "description = EXCLUDED.description, "
-                "input_schema = EXCLUDED.input_schema, "
-                "output_schema = EXCLUDED.output_schema",
-                (agent_id, skill_name, description,
-                 _json_or_none(input_schema), _json_or_none(output_schema)))
-        else:
-            cur.execute(
-                "INSERT INTO agent_skills "
-                "(agent_id, skill_name, description, input_schema, output_schema) "
-                "VALUES (?,?,?,?,?) "
-                "ON CONFLICT(agent_id, skill_name) DO UPDATE SET "
-                "description = excluded.description, "
-                "input_schema = excluded.input_schema, "
-                "output_schema = excluded.output_schema",
-                (agent_id, skill_name, description,
-                 _json_or_none(input_schema), _json_or_none(output_schema)))
-
-
-def get_agent_skills(agent_id):
-    """Get all skills for an agent (ordered by skill name)."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT * FROM agent_skills WHERE agent_id = {ph} ORDER BY skill_name",
-            (agent_id,))
-        return [dict(r) for r in cur.fetchall()]
-
-
-def get_all_skills():
-    """Get all skills across all agents (ordered by agent then skill name)."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT * FROM agent_skills ORDER BY agent_id, skill_name")
-        return [dict(r) for r in cur.fetchall()]
-
-
-def skill_exists(agent_id, skill_name):
-    """Check if a skill exists for an agent."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT 1 FROM agent_skills WHERE agent_id = {ph} AND skill_name = {ph}",
-            (agent_id, skill_name))
-        return cur.fetchone() is not None
-
-
-# ── Execution plans ──────────────────────────────────────────────────────────────
-
-def create_plan(plan_id, user_request, decomposition, reasoning):
-    """Create a new execution plan (status defaults to pending_approval).
-    decomposition/reasoning are stored as-is; pass a JSON string for decomposition."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"INSERT INTO execution_plans "
-            f"(plan_id, user_request, decomposition, reasoning) "
-            f"VALUES ({ph},{ph},{ph},{ph})",
-            (plan_id, user_request, _json_or_none(decomposition), reasoning))
-
-
-def get_plan(plan_id):
-    """Get plan details (decomposition is returned as the stored JSON string)."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"SELECT * FROM execution_plans WHERE plan_id = {ph}", (plan_id,))
-        row = cur.fetchone()
-        return dict(row) if row else None
-
-
-def approve_plan(plan_id):
-    """Mark plan as approved and stamp approved_at."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        ts = "NOW()" if USE_POSTGRES else "CURRENT_TIMESTAMP"
-        cur.execute(
-            f"UPDATE execution_plans SET status = 'approved', approved_at = {ts} "
-            f"WHERE plan_id = {ph}",
-            (plan_id,))
-
-
-def reject_plan(plan_id):
-    """Mark plan as rejected."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"UPDATE execution_plans SET status = 'rejected' WHERE plan_id = {ph}",
-            (plan_id,))
-
-
-def set_plan_status(plan_id, status):
-    """Set an arbitrary plan status (e.g. executing, complete, failed). Stamps
-    completed_at when moving to a terminal state."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        if status in ("complete", "failed"):
-            ts = "NOW()" if USE_POSTGRES else "CURRENT_TIMESTAMP"
-            cur.execute(
-                f"UPDATE execution_plans SET status = {ph}, completed_at = {ts} "
-                f"WHERE plan_id = {ph}",
-                (status, plan_id))
-        else:
-            cur.execute(
-                f"UPDATE execution_plans SET status = {ph} WHERE plan_id = {ph}",
-                (status, plan_id))
-
-
-# ── Plan execution results ──────────────────────────────────────────────────────
-
-def log_plan_execution(plan_id, step_index, agent_id, skill_name, input_params,
-                       output, status, error=None, duration_ms=None):
-    """Log execution of a single plan step."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"INSERT INTO plan_executions "
-            f"(plan_id, step_index, agent_id, skill_name, input_params, output, "
-            f"status, error, duration_ms) "
-            f"VALUES ({ph},{ph},{ph},{ph},{ph},{ph},{ph},{ph},{ph})",
-            (plan_id, step_index, agent_id, skill_name,
-             _json_or_none(input_params), _json_or_none(output), status, error,
-             int(duration_ms) if duration_ms is not None else None))
-
-
-def get_plan_results(plan_id):
-    """Get all execution results for a plan (ordered by step)."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT * FROM plan_executions WHERE plan_id = {ph} "
-            f"ORDER BY step_index, id",
-            (plan_id,))
-        return [dict(r) for r in cur.fetchall()]
-
-
-# ── Access rules (per-agent skill allowlist) + approval queue ────────────────────
-# The allowlist gates execute_skill: a plan step whose (agent_id, skill_name)
-# carries an explicit allowed=FALSE row is blocked at execution time. Any pair
-# without a row is allowed (default-allow), so the gate never breaks a plan
-# unless someone has deliberately denied that pair.
-
-def is_skill_allowed(agent_id, skill_name):
-    """Access-rule check. Returns False only when an explicit allowed=FALSE row
-    exists for (agent_id, skill_name); otherwise True (default-allow)."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT allowed FROM agent_access_rules "
-            f"WHERE agent_id = {ph} AND skill_name = {ph}",
-            (agent_id, skill_name))
-        row = cur.fetchone()
-        if row is None:
-            return True
-        return bool(row["allowed"])
-
-
-def get_access_rules(agent_id):
-    """All access rules for an agent as [{skill_name, allowed(bool)}], by name."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT skill_name, allowed FROM agent_access_rules "
-            f"WHERE agent_id = {ph} ORDER BY skill_name",
-            (agent_id,))
-        return [{"skill_name": r["skill_name"], "allowed": bool(r["allowed"])}
-                for r in cur.fetchall()]
-
-
-def set_access_rule(agent_id, skill_name, allowed=True):
-    """Upsert one access rule (idempotent on agent_id + skill_name)."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        if USE_POSTGRES:
-            cur.execute(
-                "INSERT INTO agent_access_rules (agent_id, skill_name, allowed) "
-                "VALUES (%s,%s,%s) "
-                "ON CONFLICT (agent_id, skill_name) DO UPDATE SET "
-                "allowed = EXCLUDED.allowed",
-                (agent_id, skill_name, bool(allowed)))
-        else:
-            cur.execute(
-                "INSERT INTO agent_access_rules (agent_id, skill_name, allowed) "
-                "VALUES (?,?,?) "
-                "ON CONFLICT(agent_id, skill_name) DO UPDATE SET "
-                "allowed = excluded.allowed",
-                (agent_id, skill_name, 1 if allowed else 0))
-
-
-def seed_access_rules():
-    """Create an allowed=TRUE rule for every registered (agent_id, skill_name)
-    in agent_skills. Idempotent — existing rows (incl. explicit denies) are left
-    untouched. Returns the number of new rows inserted."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT agent_id, skill_name FROM agent_skills")
-        pairs = [(r["agent_id"], r["skill_name"]) for r in cur.fetchall()]
-        inserted = 0
-        for agent_id, skill_name in pairs:
-            if USE_POSTGRES:
-                cur.execute(
-                    "INSERT INTO agent_access_rules (agent_id, skill_name, allowed) "
-                    "VALUES (%s,%s,TRUE) "
-                    "ON CONFLICT (agent_id, skill_name) DO NOTHING",
-                    (agent_id, skill_name))
-            else:
-                cur.execute(
-                    "INSERT OR IGNORE INTO agent_access_rules "
-                    "(agent_id, skill_name, allowed) VALUES (?,?,1)",
-                    (agent_id, skill_name))
-            if cur.rowcount and cur.rowcount > 0:
-                inserted += cur.rowcount
-        return inserted
-
-
-def get_pending_plans():
-    """Execution plans awaiting approval, newest first. Each row carries the
-    request text, a step count, and the distinct agents referenced by the plan's
-    steps (parsed from the stored decomposition) for the approval queue."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute(
-            "SELECT plan_id, user_request, decomposition, created_at "
-            "FROM execution_plans WHERE status = 'pending_approval' "
-            "ORDER BY created_at DESC")
-        out = []
-        for r in cur.fetchall():
-            try:
-                steps = json.loads(r["decomposition"]) if r["decomposition"] else []
-            except (TypeError, ValueError):
-                steps = []
-            agents = []
-            for s in steps:
-                aid = (s or {}).get("agent")
-                if aid and aid not in agents:
-                    agents.append(aid)
-            out.append({
-                "plan_id": r["plan_id"],
-                "user_request": r["user_request"],
-                "step_count": len(steps),
-                "agents": agents,
-                "created_at": r["created_at"],
-            })
-        return out
-
-
-def get_agent_activity(agent_id, limit=20):
-    """Recent plan-execution rows for one agent (success/blocked/error), newest
-    first, for the Mission Control activity feed. plan_executions timestamps its
-    rows in `executed_at`, aliased to `created_at` here for the feed shape."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT skill_name, input_params, status, executed_at AS created_at "
-            f"FROM plan_executions "
-            f"WHERE agent_id = {ph} AND status IN ('success', 'blocked', 'error') "
-            f"ORDER BY executed_at DESC, id DESC LIMIT {ph}",
-            (agent_id, int(limit)))
-        return [{"skill_name": r["skill_name"],
-                 "input_params": r["input_params"] or "",
-                 "status": r["status"],
-                 "created_at": r["created_at"]}
-                for r in cur.fetchall()]
-
-
-# ── Skill seed ────────────────────────────────────────────────────────────────
-# Declared capability surface for each of the 13 agents in AGENT_IDS.
-AGENT_SKILLS = {
-    "scout": [
-        ("scan_jobs", "Search for retail positions on Reed and SerpAPI",
-         '{"keywords": "array", "location": "string", "limit": "integer"}',
-         '{"matches": "array", "count": "integer"}'),
-        ("filter_results", "Filter job matches by salary/location/type",
-         '{"jobs": "array", "filters": "object"}',
-         '{"filtered": "array"}'),
-        ("apply_for_role", "Submit application to matched job",
-         '{"job_id": "string", "cv_version": "string"}',
-         '{"success": "boolean", "application_id": "string"}'),
-    ],
-    "sentinel": [
-        ("monitor_alerts", "Watch for critical system events",
-         None, '{"alert_count": "integer", "critical": "array"}'),
-        ("escalate", "Escalate critical alerts to user",
-         '{"alerts": "array", "severity": "string"}', '{"sent": "boolean"}'),
-    ],
-    "quant_bot": [
-        ("scan_signals", "Run momentum strategy on S&P 500",
-         None, '{"signals": "array", "trade_count": "integer"}'),
-        ("execute_trade", "Place trade based on signal",
-         '{"signal": "object", "size": "number"}', '{"order_id": "string", "status": "string"}'),
-    ],
-    "briefing": [
-        ("generate_briefing", "Create morning briefing from overnight data",
-         None, '{"briefing": "string", "items": "integer"}'),
-    ],
-    "hydration": [
-        ("log_intake", "Log water intake event",
-         '{"amount_ml": "number", "timestamp": "string"}', '{"total_today": "number"}'),
-        ("get_status", "Get current hydration status",
-         None, '{"logged_ml": "number", "target_ml": "number", "percent": "number"}'),
-    ],
-    "health": [
-        ("check_endpoint", "Ping a system endpoint for health",
-         '{"endpoint": "string"}', '{"up": "boolean", "latency_ms": "integer"}'),
-    ],
-    "obsidian": [
-        ("sync_vault", "Push daily logs to Obsidian vault",
-         None, '{"synced_files": "integer", "status": "string"}'),
-    ],
-    # Minimal skills for the background jobs
-    "backup": [("backup_db", "Run database backup", None, '{"bytes": "integer"}')],
-    "summary": [("summarize_day", "Create daily summary", None, '{"summary": "string"}')],
-    "supplement": [("log_supplement", "Log supplement intake", '{"name": "string", "dose": "string"}', '{"logged": "boolean"}')],
-    "weekly_review": [("generate_review", "Create weekly review", None, '{"review": "string"}')],
-    "reflection": [("prompt_reflection", "Prompt for daily reflection", None, '{"prompt": "string"}')],
-    "insights": [("generate_insights", "Extract patterns from logs", None, '{"insights": "array"}')],
-}
-
-
-def seed_skills():
-    """Register the declared skills for every agent once. Idempotent."""
-    _ensure_agent_data_tables()
-    for agent_id, skills in AGENT_SKILLS.items():
-        for skill_name, description, input_schema, output_schema in skills:
-            register_skill(agent_id, skill_name, description, input_schema, output_schema)
-
-
-def init_agent_data():
-    """Create the agent data-layer tables, seed relationships + skills, and
-    initialise an error budget and energy reserve for every known agent. Safe to
-    call on every boot."""
-    _ensure_agent_data_tables()
-    seed_relationships()
-    seed_skills()
-    # Access rules must seed AFTER skills are registered, so every declared
-    # (agent_id, skill_name) inherits an explicit allowed=TRUE row.
-    seed_access_rules()
-    for aid in AGENT_IDS:
-        init_error_budget(aid)
-        init_energy(aid)
-    # Tier 3 Part 1: hash-chain any pre-existing audit rows exactly once. No-op on
-    # every subsequent boot (only fills NULL entry_hash rows), so it never papers
-    # over tampering introduced after the initial backfill.
-    _backfill_audit_chain()
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -6232,19 +4318,6 @@ def _rank_for_weight(ex: dict, weight_kg: float) -> str:
         if threshold is not None and weight_kg >= threshold:
             rank = name
     return rank
-
-
-def get_exercise_rank(exercise_name: str, weight_kg: float) -> str:
-    """Bronze/Silver/Gold/Platinum/Diamond for a weight on a named exercise."""
-    _ensure_gym_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"SELECT * FROM gym_exercises WHERE name = {ph}", (exercise_name,))
-        row = cur.fetchone()
-    if not row:
-        return "Bronze"
-    return _rank_for_weight(dict(row), weight_kg)
 
 
 def _exercise_row_to_dict(row) -> dict:
@@ -6620,21 +4693,6 @@ def get_recent_sessions(limit=10) -> list:
         return [dict(r) for r in cur.fetchall()]
 
 
-def get_sessions_by_date_range(start_date, end_date) -> list:
-    _ensure_gym_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"""SELECT s.*, r.name AS routine_name, r.day_type
-                FROM gym_sessions s
-                LEFT JOIN gym_routines r ON r.id = s.routine_id
-                WHERE s.date >= {ph} AND s.date <= {ph}
-                ORDER BY s.date DESC, s.id DESC""",
-            (start_date, end_date))
-        return [dict(r) for r in cur.fetchall()]
-
-
 def get_streak_calendar(months=3) -> dict:
     """Return {date_str: status} for every day in the last ``months``. Status is
     "workout" if a session was logged that day, "rest" if a rest day was marked
@@ -6706,16 +4764,6 @@ def get_rest_days(start_date=None, end_date=None) -> list:
         else:
             cur.execute("SELECT date FROM gym_rest_days ORDER BY date DESC")
         return [str(r["date"])[:10] for r in cur.fetchall()]
-
-
-def is_rest_day(day: str) -> bool:
-    _ensure_gym_tables()
-    day = str(day)[:10]
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"SELECT 1 FROM gym_rest_days WHERE date = {ph}", (day,))
-        return cur.fetchone() is not None
 
 
 # ── Sets ─────────────────────────────────────────────────────────────────────
@@ -7130,10 +5178,6 @@ def add_xp(amount: int, reason: str = "") -> dict:
             (new_total, new_rank, row["id"]))
     return {"total_xp": new_total, "overall_rank": new_rank,
             "added": amount, "reason": reason}
-
-
-def get_overall_rank() -> str:
-    return get_xp().get("overall_rank", "Bronze")
 
 
 def get_muscle_ranks() -> list:
@@ -8498,41 +6542,6 @@ def update_workout_plan(split_name=None, description=None, notes=None) -> bool:
     return True
 
 
-def update_workout_session(day_number: int, session_type=None, exercises=None,
-                           cardio=None, notes=None) -> bool:
-    """Edit one day of the split. `exercises` is a list; stored as JSON."""
-    _ensure_workout_plan_tables()
-    fields, values = [], []
-    if session_type is not None:
-        fields.append("session_type")
-        values.append(session_type)
-    if exercises is not None:
-        fields.append("exercises")
-        values.append(json.dumps(exercises))
-    if cardio is not None:
-        fields.append("cardio")
-        values.append(cardio)
-    if notes is not None:
-        fields.append("notes")
-        values.append(notes)
-    if not fields:
-        return False
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        # Scope to the plan: day_number alone is only unique per plan (see the
-        # (plan_id, day_number) UNIQUE), so an unscoped UPDATE would rewrite that
-        # weekday across every plan row.
-        plan_id = _plan_id(cur)
-        if plan_id is None:
-            return False
-        sets = ", ".join(f"{f} = {ph}" for f in fields)
-        cur.execute(
-            f"UPDATE workout_sessions SET {sets} WHERE plan_id = {ph} AND day_number = {ph}",
-            (*values, plan_id, int(day_number)))
-        return cur.rowcount > 0
-
-
 def update_progression_target(exercise_name: str, target_weight=None,
                               target_reps=None, target_date=None,
                               reach_weight=None, notes=None) -> bool:
@@ -8557,27 +6566,6 @@ def update_progression_target(exercise_name: str, target_weight=None,
         return cur.rowcount > 0
 
 
-def update_workout_goal(goal_name: str, target_value=None, target_date=None,
-                        notes=None) -> bool:
-    """Edit a goal's target. Current values are always derived, never set here."""
-    _ensure_workout_plan_tables()
-    fields, values = [], []
-    for col, val in (("target_value", target_value), ("target_date", target_date),
-                     ("notes", notes)):
-        if val is not None:
-            fields.append(col)
-            values.append(val)
-    if not fields:
-        return False
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        sets = ", ".join(f"{f} = {ph}" for f in fields)
-        cur.execute(f"UPDATE workout_goals SET {sets} WHERE goal_name = {ph}",
-                    (*values, goal_name))
-        return cur.rowcount > 0
-
-
 # ═══════════════════════════════════════════════════════════════════════════════
 # AUTH FAILURES — persistent login brute-force tracking
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -8585,59 +6573,6 @@ def update_workout_goal(goal_name: str, target_value=None, target_date=None,
 # Timestamps are stored as ISO-8601 UTC TEXT ("YYYY-MM-DD HH:MM:SS.ffffff"),
 # which compares correctly as a string on both SQLite and Postgres. Rows older
 # than the window are pruned opportunistically on each write.
-
-def _ensure_auth_failures_table():
-    with get_db() as conn:
-        cur = conn.cursor()
-        stmt = """CREATE TABLE IF NOT EXISTS auth_failures (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            ip TEXT NOT NULL,
-            attempted_at TEXT NOT NULL
-        )"""
-        if USE_POSTGRES:
-            stmt = stmt.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
-        cur.execute(stmt)
-
-
-def record_auth_failure(ip: str) -> int:
-    """Record one failed login for this IP. Returns the IP's failure count
-    within the last hour (including the one just recorded)."""
-    _ensure_auth_failures_table()
-    now = datetime.utcnow()
-    cutoff = (now - timedelta(hours=1)).isoformat(sep=" ")
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"DELETE FROM auth_failures WHERE attempted_at < {ph}", (cutoff,))
-        cur.execute(
-            f"INSERT INTO auth_failures (ip, attempted_at) VALUES ({ph}, {ph})",
-            (ip, now.isoformat(sep=" ")))
-        cur.execute(
-            f"SELECT COUNT(*) AS n FROM auth_failures WHERE ip = {ph} AND attempted_at >= {ph}",
-            (ip, cutoff))
-        return int(cur.fetchone()["n"])
-
-
-def count_auth_failures(ip: str, hours: int = 1) -> int:
-    """Failures recorded for this IP within the last `hours` hours."""
-    _ensure_auth_failures_table()
-    cutoff = (datetime.utcnow() - timedelta(hours=hours)).isoformat(sep=" ")
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT COUNT(*) AS n FROM auth_failures WHERE ip = {ph} AND attempted_at >= {ph}",
-            (ip, cutoff))
-        return int(cur.fetchone()["n"])
-
-
-def clear_auth_failures(ip: str):
-    """Wipe an IP's failure history (called on successful login)."""
-    _ensure_auth_failures_table()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"DELETE FROM auth_failures WHERE ip = {ph}", (ip,))
 
 
 # ── Read-only API keys ─────────────────────────────────────────────────────────
@@ -8746,71 +6681,6 @@ def revoke_api_key(key_id: int) -> bool:
 _MAGIC_LINK_READY = False
 
 
-def _ensure_magic_link_table():
-    global _MAGIC_LINK_READY
-    if _MAGIC_LINK_READY:
-        return
-    stmt = """CREATE TABLE IF NOT EXISTS magic_link_tokens (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        token_hash TEXT NOT NULL UNIQUE,
-        email TEXT NOT NULL,
-        created_at TEXT NOT NULL,
-        expires_at TEXT NOT NULL,
-        used_at TEXT
-    )"""
-    if USE_POSTGRES:
-        stmt = stmt.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
-    with get_db() as conn:
-        conn.cursor().execute(stmt)
-    _MAGIC_LINK_READY = True
-
-
-def create_magic_link_token(token_hash: str, email: str, ttl_minutes: int = 15):
-    """Store a new magic-link token by its SHA-256 hash. The raw token is never
-    persisted — only what came back from the emailed link can match it."""
-    _ensure_magic_link_table()
-    now = datetime.utcnow()
-    expires_at = now + timedelta(minutes=ttl_minutes)
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        # Opportunistic cleanup — same pattern as auth_failures pruning.
-        cur.execute(
-            f"DELETE FROM magic_link_tokens WHERE expires_at < {ph} OR used_at IS NOT NULL",
-            (now.isoformat(sep=" "),))
-        cur.execute(
-            f"INSERT INTO magic_link_tokens (token_hash, email, created_at, expires_at) "
-            f"VALUES ({ph}, {ph}, {ph}, {ph})",
-            (token_hash, email, now.isoformat(sep=" "), expires_at.isoformat(sep=" ")))
-
-
-def consume_magic_link_token(token_hash: str):
-    """Validate + burn a token in one call: returns the email it was issued to if
-    it exists, is unused, and hasn't expired — else None. Marks it used either
-    way it's found (so a second click on the same link always fails), which
-    makes each token strictly single-use."""
-    _ensure_magic_link_table()
-    now = datetime.utcnow().isoformat(sep=" ")
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT email, expires_at, used_at FROM magic_link_tokens "
-            f"WHERE token_hash = {ph}",
-            (token_hash,))
-        row = cur.fetchone()
-        if row is None:
-            return None
-        row = dict(row)
-        cur.execute(
-            f"UPDATE magic_link_tokens SET used_at = {ph} "
-            f"WHERE token_hash = {ph} AND used_at IS NULL",
-            (now, token_hash))
-        if row["used_at"] is not None or row["expires_at"] < now:
-            return None
-        return row["email"]
-
-
 # ── Notification & alert preferences ───────────────────────────────────────────
 # Read/write the Settings → Notifications & Alerts row. The columns live on
 # user_settings (added idempotently in init_db); this layer just centralises the
@@ -8825,6 +6695,8 @@ NOTIFICATION_DEFAULTS = {
     "quiet_hours_start": "22:00",
     "quiet_hours_end": "08:00",
     "telegram_notifications": True,
+    "mac_notifications": False,           # off until switched on: they appear over whatever you're doing
+    "obsidian_daily": False,              # off until switched on: it writes in your vault
     "job_alerts_enabled": True,
     "alert_low_steps": True,              # threshold: <5000 steps
     "alert_missed_meal": True,
@@ -9014,168 +6886,6 @@ def alert_enabled(alert_key: str, user_id: int = DEFAULT_USER_ID) -> bool:
 # logout. Created lazily + idempotently; works on SQLite + Postgres.
 
 _USER_SESSIONS_READY = False
-# How long a tracked session stays valid without being pruned (matches the
-# Flask PERMANENT_SESSION_LIFETIME intent; a stale row past this is treated as
-# expired and ignored).
-SESSION_TTL_DAYS = 30
-
-
-def _ensure_user_sessions_table():
-    global _USER_SESSIONS_READY
-    if _USER_SESSIONS_READY:
-        return
-    stmt = """CREATE TABLE IF NOT EXISTS user_sessions (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_id INTEGER NOT NULL,
-        session_token TEXT NOT NULL UNIQUE,
-        ip_address TEXT,
-        user_agent TEXT,
-        created_at TEXT DEFAULT (datetime('now')),
-        last_activity TEXT DEFAULT (datetime('now')),
-        expires_at TEXT
-    )"""
-    if USE_POSTGRES:
-        stmt = stmt.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
-        stmt = stmt.replace("datetime('now')", "NOW()")
-    with get_db() as conn:
-        conn.cursor().execute(stmt)
-    _USER_SESSIONS_READY = True
-
-
-def create_user_session(session_token: str, user_id: int = DEFAULT_USER_ID,
-                        ip_address: str = None, user_agent: str = None,
-                        ttl_days: int = SESSION_TTL_DAYS) -> None:
-    """Register a freshly logged-in session. Called from the login route with the
-    token that also lives in the signed cookie. User-agent is truncated so a
-    hostile client can't bloat the row."""
-    _ensure_user_sessions_table()
-    now = now_local()
-    expires = (now + timedelta(days=ttl_days)).isoformat(sep=" ", timespec="seconds")
-    ua = (user_agent or "")[:500]
-    ts = now.isoformat(sep=" ", timespec="seconds")
-    ph = "%s" if USE_POSTGRES else "?"
-    with get_db() as conn:
-        cur = conn.cursor()
-        # Idempotent on session_token: a re-registered token (random in prod, so a
-        # real collision is negligible) just refreshes its activity/expiry rather
-        # than raising a UNIQUE violation.
-        if USE_POSTGRES:
-            cur.execute(
-                "INSERT INTO user_sessions "
-                "(user_id, session_token, ip_address, user_agent, created_at, "
-                "last_activity, expires_at) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s) "
-                "ON CONFLICT (session_token) DO UPDATE SET "
-                "last_activity = EXCLUDED.last_activity, "
-                "expires_at = EXCLUDED.expires_at",
-                (user_id, session_token, ip_address, ua, ts, ts, expires))
-        else:
-            cur.execute(
-                "INSERT INTO user_sessions "
-                "(user_id, session_token, ip_address, user_agent, created_at, "
-                "last_activity, expires_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?) "
-                "ON CONFLICT(session_token) DO UPDATE SET "
-                "last_activity = excluded.last_activity, "
-                "expires_at = excluded.expires_at",
-                (user_id, session_token, ip_address, ua, ts, ts, expires))
-
-
-def session_token_valid(session_token: str) -> bool:
-    """True if the token maps to a live (non-expired) row. Also refreshes
-    last_activity as a side effect. Fails OPEN (returns True) on any DB error so
-    a storage hiccup can never lock a legitimately logged-in user out."""
-    if not session_token:
-        return False
-    _ensure_user_sessions_table()
-    ph = "%s" if USE_POSTGRES else "?"
-    try:
-        with get_db() as conn:
-            cur = conn.cursor()
-            cur.execute(
-                f"SELECT expires_at FROM user_sessions WHERE session_token = {ph}",
-                (session_token,))
-            row = cur.fetchone()
-            if row is None:
-                return False
-            exp = row["expires_at"] if isinstance(row, (dict, sqlite3.Row)) else row[0]
-            if exp:
-                try:
-                    if datetime.fromisoformat(str(exp)) < now_local().replace(tzinfo=None):
-                        return False
-                except ValueError:
-                    pass
-            cur.execute(
-                f"UPDATE user_sessions SET last_activity = {ph} "
-                f"WHERE session_token = {ph}",
-                (now_local().isoformat(sep=" ", timespec="seconds"), session_token))
-            return True
-    except Exception:
-        return True
-
-
-def list_user_sessions(user_id: int = DEFAULT_USER_ID) -> list:
-    """All live sessions for `user_id`, newest first. Expired rows are pruned
-    first so the list only ever shows currently-valid logins."""
-    _ensure_user_sessions_table()
-    prune_expired_sessions()
-    ph = "%s" if USE_POSTGRES else "?"
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute(
-            f"SELECT id, session_token, ip_address, user_agent, created_at, "
-            f"last_activity, expires_at FROM user_sessions WHERE user_id = {ph} "
-            f"ORDER BY last_activity DESC, id DESC",
-            (user_id,))
-        return [dict(r) for r in cur.fetchall()]
-
-
-def delete_user_session(session_id: int, user_id: int = DEFAULT_USER_ID):
-    """Remotely log out one session by row id. Returns the deleted row's
-    session_token (so the caller can tell if it just killed the current device),
-    or None if no matching row existed."""
-    _ensure_user_sessions_table()
-    ph = "%s" if USE_POSTGRES else "?"
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute(
-            f"SELECT session_token FROM user_sessions WHERE id = {ph} AND user_id = {ph}",
-            (session_id, user_id))
-        row = cur.fetchone()
-        if row is None:
-            return None
-        token = row["session_token"] if isinstance(row, (dict, sqlite3.Row)) else row[0]
-        cur.execute(
-            f"DELETE FROM user_sessions WHERE id = {ph} AND user_id = {ph}",
-            (session_id, user_id))
-        return token
-
-
-def delete_session_by_token(session_token: str) -> None:
-    """Drop the row for a specific token (used on explicit logout)."""
-    if not session_token:
-        return
-    _ensure_user_sessions_table()
-    ph = "%s" if USE_POSTGRES else "?"
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute(f"DELETE FROM user_sessions WHERE session_token = {ph}",
-                    (session_token,))
-
-
-def prune_expired_sessions() -> None:
-    """Delete rows past their expires_at. Best-effort; swallows DB errors."""
-    _ensure_user_sessions_table()
-    ph = "%s" if USE_POSTGRES else "?"
-    now = now_local().isoformat(sep=" ", timespec="seconds")
-    try:
-        with get_db() as conn:
-            cur = conn.cursor()
-            cur.execute(
-                f"DELETE FROM user_sessions WHERE expires_at IS NOT NULL "
-                f"AND expires_at < {ph}", (now,))
-    except Exception:
-        pass
 
 
 # ── Full data export (gym / nutrition / steps / sleep / cardio / weight) ───────
@@ -9470,22 +7180,6 @@ def get_exercise_by_id(ex_id: str) -> dict:
         cur.execute(f"SELECT * FROM exercises WHERE id = {ph}", (str(ex_id),))
         row = cur.fetchone()
         return dict(row) if row else None
-
-
-def get_exercise_facets() -> dict:
-    """Distinct categories / equipment / difficulties for building filter UIs."""
-    _ensure_exercises_table()
-    out = {"categories": [], "equipment": [], "difficulties": []}
-    with get_db() as conn:
-        cur = conn.cursor()
-        for key, col in (("categories", "category"), ("equipment", "equipment"),
-                         ("difficulties", "difficulty")):
-            cur.execute(
-                f"SELECT DISTINCT {col} AS v FROM exercises "
-                f"WHERE {col} IS NOT NULL AND {col} <> '' ORDER BY {col}")
-            out[key] = [(r["v"] if hasattr(r, "keys") else r[0])
-                        for r in cur.fetchall()]
-    return out
 
 
 def count_exercises() -> int:
@@ -10157,18 +7851,6 @@ def get_body_composition(days=30) -> list:
         return [dict(r) for r in cur.fetchall()]
 
 
-def body_composition_source_exists(source_id) -> bool:
-    """True if a synced scan with this source_id already exists (sync dedup)."""
-    if not source_id:
-        return False
-    _ensure_body_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"SELECT 1 FROM body_composition WHERE source_id = {ph} LIMIT 1", (source_id,))
-        return cur.fetchone() is not None
-
-
 def latest_body_composition() -> dict:
     """Most recent scan of any date, or None."""
     _ensure_body_tables()
@@ -10541,85 +8223,6 @@ def get_gym_photos() -> list:
 # Per-module one-week rollups for the Telegram digest. All ranges are half-open
 # [start, end_excl) on ISO date strings so a timestamp column (e.g. scout's
 # date_stage_changed) on the last day isn't excluded by a string `<=` compare.
-
-def get_gym_week_summary(start_date, end_excl) -> dict:
-    """{sessions, volume_kg, prs, avg_rpe} for gym sessions in [start, end_excl)."""
-    _ensure_gym_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT COUNT(*) AS n, COALESCE(SUM(total_volume_kg),0) AS vol "
-            f"FROM gym_sessions WHERE date >= {ph} AND date < {ph}",
-            (start_date, end_excl))
-        row = dict(cur.fetchone())
-        cur.execute(
-            f"SELECT COUNT(*) AS prs FROM gym_sets st "
-            f"JOIN gym_sessions s ON s.id = st.session_id "
-            f"WHERE s.date >= {ph} AND s.date < {ph} AND st.is_pr = 1",
-            (start_date, end_excl))
-        prs = int(dict(cur.fetchone())["prs"] or 0)
-        cur.execute(
-            f"SELECT AVG(st.rpe) AS avg_rpe FROM gym_sets st "
-            f"JOIN gym_sessions s ON s.id = st.session_id "
-            f"WHERE s.date >= {ph} AND s.date < {ph} AND st.rpe IS NOT NULL",
-            (start_date, end_excl))
-        avg_rpe = dict(cur.fetchone())["avg_rpe"]
-    return {"sessions": int(row["n"] or 0), "volume_kg": round(float(row["vol"] or 0), 1),
-            "prs": prs, "avg_rpe": round(float(avg_rpe), 1) if avg_rpe is not None else None}
-
-
-def get_scout_week_summary(start_date, end_excl) -> dict:
-    """{new_saved, new_applied, stage_changes, followups_due} for the week."""
-    _ensure_scout_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-
-        def cnt(col):
-            cur.execute(
-                f"SELECT COUNT(*) AS n FROM scout_pipeline "
-                f"WHERE {col} >= {ph} AND {col} < {ph}", (start_date, end_excl))
-            return int(dict(cur.fetchone())["n"])
-
-        summary = {"new_saved": cnt("date_saved"), "new_applied": cnt("date_applied"),
-                   "stage_changes": cnt("date_stage_changed")}
-    summary["followups_due"] = len(get_scout_pipeline_reminders(7))
-    return summary
-
-
-def get_scent_week_summary(start_date, end_excl) -> dict:
-    """{wears, top} — wear count and the most-worn bottle name for the week."""
-    _ensure_fragrance_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT COUNT(*) AS n FROM fragrance_wears WHERE date >= {ph} AND date < {ph}",
-            (start_date, end_excl))
-        wears = int(dict(cur.fetchone())["n"])
-        cur.execute(
-            f"SELECT f.name AS name, COUNT(*) AS n FROM fragrance_wears w "
-            f"JOIN fragrances f ON f.id = w.fragrance_id "
-            f"WHERE w.date >= {ph} AND w.date < {ph} "
-            f"GROUP BY w.fragrance_id, f.name ORDER BY n DESC LIMIT 1",
-            (start_date, end_excl))
-        r = cur.fetchone()
-    return {"wears": wears, "top": (dict(r)["name"] if r else None)}
-
-
-def count_security_lockouts(start_iso) -> int:
-    """Lockout events (Sentinel security_alert episodics) since start_iso. Read
-    from episodic memory because auth_failures is pruned hourly and can't carry a
-    weekly count."""
-    _ensure_agent_data_tables()
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT COUNT(*) AS n FROM agent_memory_episodic "
-            f"WHERE event_type = 'security_alert' AND created_at >= {ph}", (start_iso,))
-        return int(dict(cur.fetchone())["n"])
 
 
 # ── FragDB reference lookup (Tier 3 Part 6) ──────────────────────────────────
@@ -11432,93 +9035,6 @@ def export_all_csvs():
 # locally, Postgres on Railway — hence the ph placeholder + RETURNING/lastrowid
 # split used elsewhere in this module.
 
-def interview_new_session(role, mode):
-    """Create a session row and return its id."""
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        created = datetime.now().isoformat()
-        sql = (f"INSERT INTO interview_sessions (role, mode, created_at) "
-               f"VALUES ({ph},{ph},{ph})")
-        if USE_POSTGRES:
-            cur.execute(sql + " RETURNING id", (role, mode, created))
-            return cur.fetchone()["id"]
-        cur.execute(sql, (role, mode, created))
-        return cur.lastrowid
-
-
-def interview_save_qa(session_id, question, answer, ts):
-    """Append a Q&A row to a session and return its id."""
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        created = datetime.now().isoformat()
-        sql = (f"INSERT INTO interview_qa (session_id, question, answer, ts, created_at) "
-               f"VALUES ({ph},{ph},{ph},{ph},{ph})")
-        vals = (session_id, question, answer, ts, created)
-        if USE_POSTGRES:
-            cur.execute(sql + " RETURNING id", vals)
-            return cur.fetchone()["id"]
-        cur.execute(sql, vals)
-        return cur.lastrowid
-
-
-def interview_rate(qa_id, rating):
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"UPDATE interview_qa SET rating={ph} WHERE id={ph}", (rating, qa_id))
-
-
-def interview_list_sessions(limit=100):
-    """Sessions that have at least one Q&A, newest first, with question count and
-    average non-zero rating. avg_rating/n are coerced to float/int so jsonify
-    never chokes on a Postgres Decimal."""
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute(
-            "SELECT s.id, s.role, s.mode, s.created_at, "
-            "       COUNT(q.id) AS n, "
-            "       COALESCE(AVG(NULLIF(q.rating, 0)), 0) AS avg_rating "
-            "FROM interview_sessions s "
-            "LEFT JOIN interview_qa q ON q.session_id = s.id "
-            "GROUP BY s.id, s.role, s.mode, s.created_at "
-            "HAVING COUNT(q.id) > 0 "
-            "ORDER BY s.created_at DESC LIMIT " + str(int(limit)))
-        out = []
-        for r in cur.fetchall():
-            d = dict(r)
-            d["n"] = int(d["n"] or 0)
-            d["avg_rating"] = float(d["avg_rating"] or 0)
-            out.append(d)
-        return out
-
-
-def interview_session_detail(sid):
-    """Full session + ordered Q&A, or None if the session doesn't exist."""
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(
-            f"SELECT id, role, mode, created_at, ended_at FROM interview_sessions "
-            f"WHERE id={ph}", (sid,))
-        s = cur.fetchone()
-        if not s:
-            return None
-        cur.execute(
-            f"SELECT id, question, answer, rating, ts FROM interview_qa "
-            f"WHERE session_id={ph} ORDER BY id", (sid,))
-        qa = [dict(r) for r in cur.fetchall()]
-    return {"session": dict(s), "qa": qa}
-
-
-def interview_delete_session(sid):
-    with get_db() as conn:
-        cur = conn.cursor()
-        ph = "%s" if USE_POSTGRES else "?"
-        cur.execute(f"DELETE FROM interview_qa WHERE session_id={ph}", (sid,))
-        cur.execute(f"DELETE FROM interview_sessions WHERE id={ph}", (sid,))
-
 
 # ═════════════════════════════════════════════════════════════════════════════
 # TRAINING SPLIT  —  Sept 1-15 upper/lower cut tracking
@@ -11535,548 +9051,22 @@ _TRAINING_SPLITS_READY = False
 _BENCH_PROGRESSION_READY = False
 _SPLIT_CHECKLIST_READY = False
 
-# The plan the user handed over (see the Sept 1-15 dispatch). Seeded once; edit
-# via set_training_split(). locked_meals is stored as JSON text for SQLite/PG
-# portability.
-DEFAULT_SPLIT = {
-    "split_name": "Sept 1-15 Upper/Lower Cut",
-    "start_date": "2026-09-01",
-    "end_date": "2026-09-15",
-    "daily_calories": 1800,
-    "daily_protein": 175,
-    "target_weight_start": 80.0,
-    "target_weight_end": 76.0,
-    "locked_meals": {
-        # breakfast is a range (805-870); lunch is a fixed 850.
-        "breakfast": {"kcal_low": 805, "kcal_high": 870, "protein": 58},
-        "lunch": {"kcal": 850, "protein": 55},
-    },
-}
-
-# Bench block phases inside the split window.
-BENCH_PHASES = [
-    {"phase": "lock_in", "label": "Lock-In", "start": "2026-09-01", "end": "2026-09-07",
-     "target": "65kg × 5×5", "target_sessions": 4},
-    {"phase": "test",    "label": "1RM Test Week", "start": "2026-09-08", "end": "2026-09-12",
-     "target": "Work up to a heavy single", "target_sessions": 3},
-    {"phase": "maintain", "label": "Maintain", "start": "2026-09-13", "end": "2026-09-15",
-     "target": "Maintain / final reps", "target_sessions": 2},
-]
-BENCH_EXPECTED_1RM = "77-80kg"
-
-# The user's planned weekly weight targets (front-loaded, not a flat line): the
-# ending weight for each week of the split. Week 3 is the single final day.
-WEIGHT_WEEK_TARGETS = {1: 77.8, 2: 76.0, 3: 76.0}
-
-
-def _ensure_training_splits_table():
-    global _TRAINING_SPLITS_READY
-    if _TRAINING_SPLITS_READY:
-        return
-    stmt = """CREATE TABLE IF NOT EXISTS training_splits (
-        id INTEGER PRIMARY KEY,
-        split_name TEXT,
-        start_date TEXT,
-        end_date TEXT,
-        daily_calories INTEGER,
-        daily_protein INTEGER,
-        locked_meals TEXT,
-        target_weight_start REAL,
-        target_weight_end REAL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )"""
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute(stmt)
-        cur.execute("SELECT COUNT(*) AS n FROM training_splits")
-        row = cur.fetchone()
-        n = (row["n"] if isinstance(row, dict) or hasattr(row, "keys") else row[0])
-        if not n:
-            ph = "%s" if USE_POSTGRES else "?"
-            d = DEFAULT_SPLIT
-            cur.execute(
-                "INSERT INTO training_splits (id, split_name, start_date, end_date, "
-                "daily_calories, daily_protein, locked_meals, target_weight_start, "
-                f"target_weight_end) VALUES (1,{ph},{ph},{ph},{ph},{ph},{ph},{ph},{ph})",
-                (d["split_name"], d["start_date"], d["end_date"], d["daily_calories"],
-                 d["daily_protein"], json.dumps(d["locked_meals"]),
-                 d["target_weight_start"], d["target_weight_end"]))
-    _TRAINING_SPLITS_READY = True
-
-
-def get_training_split() -> dict:
-    """The one active training split (id=1), locked_meals parsed back to a dict.
-    Seeds DEFAULT_SPLIT on first call so the endpoints always have data."""
-    _ensure_training_splits_table()
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT * FROM training_splits WHERE id = 1")
-        row = cur.fetchone()
-    if not row:
-        return dict(DEFAULT_SPLIT)
-    d = dict(row)
-    try:
-        d["locked_meals"] = json.loads(d.get("locked_meals") or "{}")
-    except (TypeError, ValueError):
-        d["locked_meals"] = {}
-    return d
-
-
-def set_training_split(**fields) -> dict:
-    """Upsert the single split row. Accepts any of the DEFAULT_SPLIT keys;
-    locked_meals may be a dict (JSON-encoded on write). Returns the stored split."""
-    _ensure_training_splits_table()
-    allowed = ("split_name", "start_date", "end_date", "daily_calories",
-               "daily_protein", "locked_meals", "target_weight_start",
-               "target_weight_end")
-    updates = {k: v for k, v in fields.items() if k in allowed}
-    if "locked_meals" in updates and not isinstance(updates["locked_meals"], str):
-        updates["locked_meals"] = json.dumps(updates["locked_meals"])
-    if updates:
-        ph = "%s" if USE_POSTGRES else "?"
-        sets = ", ".join(f"{k} = {ph}" for k in updates)
-        with get_db() as conn:
-            cur = conn.cursor()
-            cur.execute(f"UPDATE training_splits SET {sets} WHERE id = 1",
-                        tuple(updates.values()))
-    return get_training_split()
-
 
 # ── Date / phase helpers ─────────────────────────────────────────────────────
-
-def _split_today(date_str=None) -> date:
-    if date_str:
-        return datetime.strptime(date_str, "%Y-%m-%d").date()
-    return datetime.now().date()
-
-
-def _iso(d: date) -> str:
-    return d.strftime("%Y-%m-%d")
-
-
-def _sum_meals_for_date(date_str: str) -> dict:
-    """Consumed macros logged on `date_str`. Zeroes when nothing is logged."""
-    _ensure_meals_table()
-    ph = "%s" if USE_POSTGRES else "?"
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute(
-            "SELECT COALESCE(SUM(calories),0) AS kcal, COALESCE(SUM(protein),0) AS protein, "
-            "COALESCE(SUM(carbs),0) AS carbs, COALESCE(SUM(fat),0) AS fat, COUNT(*) AS n "
-            f"FROM meals WHERE date = {ph}", (date_str,))
-        r = cur.fetchone()
-    r = dict(r)
-    return {
-        "calories": round(float(r["kcal"] or 0), 1),
-        "protein": round(float(r["protein"] or 0), 1),
-        "carbs": round(float(r["carbs"] or 0), 1),
-        "fat": round(float(r["fat"] or 0), 1),
-        "meals_logged": int(r["n"] or 0),
-    }
 
 
 # ── Feature 1: nutrition split targets ───────────────────────────────────────
 
-def get_split_nutrition_targets(date_str=None) -> dict:
-    """Locked-meal budget + live logged totals for the day, with a status band.
-    remaining_budget = daily target − locked breakfast − locked lunch, expressed
-    as a range because breakfast is a range (805-870)."""
-    split = get_training_split()
-    lm = split.get("locked_meals", {})
-    bf = lm.get("breakfast", {})
-    ln = lm.get("lunch", {})
-    total_cal = int(split["daily_calories"])
-    total_pro = int(split["daily_protein"])
-
-    bf_lo = float(bf.get("kcal_low", bf.get("kcal", 0)))
-    bf_hi = float(bf.get("kcal_high", bf.get("kcal", 0)))
-    bf_pro = float(bf.get("protein", 0))
-    ln_cal = float(ln.get("kcal", 0))
-    ln_pro = float(ln.get("protein", 0))
-
-    # A bigger breakfast (bf_hi) leaves less remaining, so it pairs with the low
-    # end of the remaining range, and vice-versa.
-    remaining_cal_low = round(total_cal - bf_hi - ln_cal, 0)
-    remaining_cal_high = round(total_cal - bf_lo - ln_cal, 0)
-    remaining_pro = round(total_pro - bf_pro - ln_pro, 1)
-
-    date_str = date_str or _iso(_split_today())
-    logged = _sum_meals_for_date(date_str)
-
-    over_by = round(logged["calories"] - total_cal, 1)
-    if logged["calories"] <= total_cal:
-        status = "on_track"          # green
-    elif over_by < 50:
-        status = "slightly_over"     # amber
-    else:
-        status = "over"              # red
-
-    return {
-        "total_daily": total_cal,
-        "protein": total_pro,
-        "locked_breakfast": {"kcal_low": bf_lo, "kcal_high": bf_hi, "protein": bf_pro},
-        "locked_lunch": {"kcal": ln_cal, "protein": ln_pro},
-        "remaining_budget": {
-            "kcal_low": remaining_cal_low,
-            "kcal_high": remaining_cal_high,
-            "protein": remaining_pro,
-        },
-        "logged": logged,
-        "over_by": over_by,
-        "status": status,
-        "date": date_str,
-    }
-
 
 # ── Feature 2: weight split trend ────────────────────────────────────────────
-
-def _latest_body_weight():
-    """Most recent (date, weight_kg) from body_weight, or (None, None)."""
-    _ensure_body_weight_table() if "_ensure_body_weight_table" in globals() else None
-    with get_db() as conn:
-        cur = conn.cursor()
-        try:
-            cur.execute("SELECT date, weight_kg FROM body_weight ORDER BY date DESC LIMIT 1")
-            r = cur.fetchone()
-        except Exception:
-            return (None, None)
-    if not r:
-        return (None, None)
-    r = dict(r)
-    return (r["date"], float(r["weight_kg"]))
-
-
-def _weight_on_or_before(date_str: str):
-    ph = "%s" if USE_POSTGRES else "?"
-    with get_db() as conn:
-        cur = conn.cursor()
-        try:
-            cur.execute(f"SELECT weight_kg FROM body_weight WHERE date <= {ph} "
-                        "ORDER BY date DESC LIMIT 1", (date_str,))
-            r = cur.fetchone()
-        except Exception:
-            return None
-    return float(dict(r)["weight_kg"]) if r else None
-
-
-def get_weight_split_trend() -> dict:
-    """Weekly weight targets across the split with an on-pace flag per week.
-    Linear interpolation from target_weight_start → target_weight_end over the
-    split window gives each week's target weight."""
-    split = get_training_split()
-    start = _split_today(split["start_date"])
-    end = _split_today(split["end_date"])
-    w_start = float(split["target_weight_start"])
-    w_end = float(split["target_weight_end"])
-    total_days = max((end - start).days, 1)
-    per_day = (w_start - w_end) / total_days  # kg lost per day (positive)
-
-    def target_on(d: date) -> float:
-        d = min(max(d, start), end)
-        return round(w_start - per_day * (d - start).days, 1)
-
-    cur_date, cur_weight = _latest_body_weight()
-
-    weeks = []
-    wk_start = start
-    idx = 1
-    prev_target = w_start
-    while wk_start <= end:
-        wk_end = min(wk_start + timedelta(days=6), end)
-        # Honour the user's explicit weekly plan; fall back to interpolation for
-        # any week beyond the planned three.
-        t_start = round(prev_target, 1)
-        t_end = round(WEIGHT_WEEK_TARGETS.get(idx, target_on(wk_end)), 1)
-        prev_target = t_end
-        actual = _weight_on_or_before(_iso(wk_end))
-        on_pace = None
-        if actual is not None:
-            # within 0.5kg of the week's ending target counts as on pace.
-            diff = actual - t_end
-            if diff <= 0.0 + 1e-9:
-                on_pace = "ahead"
-            elif diff <= 0.5:
-                on_pace = "on_pace"
-            else:
-                on_pace = "behind"
-        weeks.append({
-            "week": idx, "start": _iso(wk_start), "end": _iso(wk_end),
-            "target_start": t_start, "target_end": t_end,
-            "actual": round(actual, 1) if actual is not None else None,
-            "on_pace": on_pace,
-        })
-        wk_start = wk_end + timedelta(days=1)
-        idx += 1
-
-    return {
-        "current_weight": round(cur_weight, 1) if cur_weight is not None else None,
-        "current_date": cur_date,
-        "start_weight": w_start,
-        "target_by_end": w_end,
-        "end_date": split["end_date"],
-        "rate_per_week": round(-per_day * 7, 1),  # negative = losing
-        "weeks": weeks,
-    }
 
 
 # ── Feature 3: countdown + daily checklist ───────────────────────────────────
 
-def _ensure_split_checklist_table():
-    global _SPLIT_CHECKLIST_READY
-    if _SPLIT_CHECKLIST_READY:
-        return
-    with get_db() as conn:
-        conn.cursor().execute(
-            """CREATE TABLE IF NOT EXISTS split_checklist (
-                date TEXT PRIMARY KEY,
-                weight_logged INTEGER DEFAULT 0,
-                nutrition_logged INTEGER DEFAULT 0,
-                gym_done INTEGER DEFAULT 0
-            )""")
-    _SPLIT_CHECKLIST_READY = True
-
-
-def _has_body_weight_on(date_str: str) -> bool:
-    ph = "%s" if USE_POSTGRES else "?"
-    with get_db() as conn:
-        cur = conn.cursor()
-        try:
-            cur.execute(f"SELECT 1 FROM body_weight WHERE date = {ph} LIMIT 1", (date_str,))
-            return cur.fetchone() is not None
-        except Exception:
-            return False
-
-
-def _has_gym_session_on(date_str: str) -> bool:
-    ph = "%s" if USE_POSTGRES else "?"
-    with get_db() as conn:
-        cur = conn.cursor()
-        try:
-            cur.execute(f"SELECT 1 FROM gym_sessions WHERE date = {ph} LIMIT 1", (date_str,))
-            return cur.fetchone() is not None
-        except Exception:
-            return False
-
-
-def get_split_checklist(date_str: str) -> dict:
-    """Today's checklist. Each item is auto-satisfied from real data (a logged
-    weight / meal / gym session) OR by an explicit manual toggle stored in
-    split_checklist — whichever is truthy."""
-    _ensure_split_checklist_table()
-    ph = "%s" if USE_POSTGRES else "?"
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute(f"SELECT * FROM split_checklist WHERE date = {ph}", (date_str,))
-        row = cur.fetchone()
-    manual = dict(row) if row else {}
-    meals = _sum_meals_for_date(date_str)
-    return {
-        "weight_logged": bool(manual.get("weight_logged")) or _has_body_weight_on(date_str),
-        "nutrition_logged": bool(manual.get("nutrition_logged")) or meals["meals_logged"] > 0,
-        "gym_done": bool(manual.get("gym_done")) or _has_gym_session_on(date_str),
-    }
-
-
-def set_split_checklist_item(date_str: str, item: str, value: bool) -> dict:
-    """Manually toggle one checklist item for a date."""
-    if item not in ("weight_logged", "nutrition_logged", "gym_done"):
-        raise ValueError("unknown checklist item")
-    _ensure_split_checklist_table()
-    ph = "%s" if USE_POSTGRES else "?"
-    v = 1 if value else 0
-    with get_db() as conn:
-        cur = conn.cursor()
-        if USE_POSTGRES:
-            cur.execute(
-                f"INSERT INTO split_checklist (date, {item}) VALUES ({ph},{ph}) "
-                f"ON CONFLICT (date) DO UPDATE SET {item} = EXCLUDED.{item}",
-                (date_str, v))
-        else:
-            cur.execute(f"INSERT OR IGNORE INTO split_checklist (date) VALUES ({ph})", (date_str,))
-            cur.execute(f"UPDATE split_checklist SET {item} = {ph} WHERE date = {ph}", (v, date_str))
-    return get_split_checklist(date_str)
-
-
-def get_split_progress(date_str=None) -> dict:
-    """14-day countdown: days elapsed / remaining / completion %, plus today's
-    checklist and milestone dates. Clamped so it reads correctly before the
-    split starts and after it finishes."""
-    split = get_training_split()
-    start = _split_today(split["start_date"])
-    end = _split_today(split["end_date"])
-    today = _split_today(date_str)
-    days_total = (end - start).days + 1  # inclusive → 15 days for Sept 1-15
-
-    if today < start:
-        days_completed = 0
-        state = "not_started"
-    elif today > end:
-        days_completed = days_total
-        state = "complete"
-    else:
-        days_completed = (today - start).days + 1
-        state = "active"
-    days_remaining = max(days_total - days_completed, 0)
-    completion_pct = round(100 * days_completed / days_total) if days_total else 0
-
-    checklist = get_split_checklist(_iso(today))
-    logged = _sum_meals_for_date(_iso(today))
-
-    return {
-        "split_name": split["split_name"],
-        "start_date": split["start_date"],
-        "end_date": split["end_date"],
-        "today": _iso(today),
-        "state": state,
-        "days_total": days_total,
-        "days_completed": days_completed,
-        "days_remaining": days_remaining,
-        "completion_pct": completion_pct,
-        "milestones": [
-            {"date": "2026-09-08", "label": "1RM test week begins"},
-            {"date": "2026-09-15", "label": "Final day"},
-        ],
-        "today_checklist": checklist,
-        "today_nutrition": {"logged_kcal": logged["calories"],
-                            "target_kcal": int(split["daily_calories"])},
-    }
-
 
 # ── Feature 4: bench progression ─────────────────────────────────────────────
-
-def _ensure_bench_progression_table():
-    global _BENCH_PROGRESSION_READY
-    if _BENCH_PROGRESSION_READY:
-        return
-    stmt = """CREATE TABLE IF NOT EXISTS bench_progression (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        session_date TEXT NOT NULL,
-        weight_kg REAL,
-        reps INTEGER,
-        sets INTEGER,
-        rpe REAL,
-        is_1rm_attempt INTEGER DEFAULT 0,
-        one_rep_max REAL,
-        phase TEXT,
-        notes TEXT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )"""
-    if USE_POSTGRES:
-        stmt = stmt.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
-    with get_db() as conn:
-        conn.cursor().execute(stmt)
-    _BENCH_PROGRESSION_READY = True
-
-
-def _phase_for_date(date_str: str) -> str:
-    d = _split_today(date_str)
-    for p in BENCH_PHASES:
-        if _split_today(p["start"]) <= d <= _split_today(p["end"]):
-            return p["phase"]
-    # before the split → lock_in; after → maintain
-    if d < _split_today(BENCH_PHASES[0]["start"]):
-        return BENCH_PHASES[0]["phase"]
-    return BENCH_PHASES[-1]["phase"]
-
-
-def log_bench_session(session_date, weight_kg, reps, sets=1, rpe=None,
-                      is_1rm_attempt=False, notes=None):
-    """Record a bench session/attempt. 1RM attempts store an estimated (or, for a
-    true single, actual) one-rep max via the existing Epley helper. Returns
-    (row_dict, None) or (None, error)."""
-    _ensure_bench_progression_table()
-    try:
-        weight_kg = float(weight_kg)
-        reps = int(reps)
-        sets = int(sets)
-    except (TypeError, ValueError):
-        return (None, "weight_kg, reps and sets must be numbers")
-    if weight_kg < 0 or reps < 0 or sets < 0:
-        return (None, "weight_kg, reps and sets must be >= 0")
-    rpe = float(rpe) if rpe not in (None, "") else None
-    is_1rm_attempt = bool(is_1rm_attempt)
-    one_rm = calculate_one_rep_max(weight_kg, reps) if is_1rm_attempt else None
-    phase = _phase_for_date(session_date)
-    ph = "%s" if USE_POSTGRES else "?"
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute(
-            "INSERT INTO bench_progression (session_date, weight_kg, reps, sets, rpe, "
-            f"is_1rm_attempt, one_rep_max, phase, notes) VALUES ({ph},{ph},{ph},{ph},{ph},{ph},{ph},{ph},{ph})",
-            (session_date, weight_kg, reps, sets, rpe, 1 if is_1rm_attempt else 0,
-             one_rm, phase, notes))
-        new_id = cur.lastrowid if not USE_POSTGRES else None
-    return ({"id": new_id, "session_date": session_date, "weight_kg": weight_kg,
-             "reps": reps, "sets": sets, "rpe": rpe, "is_1rm_attempt": is_1rm_attempt,
-             "one_rep_max": one_rm, "phase": phase, "notes": notes}, None)
-
-
-def get_bench_sessions() -> list:
-    _ensure_bench_progression_table()
-    with get_db() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT * FROM bench_progression ORDER BY session_date, id")
-        return [dict(r) for r in cur.fetchall()]
-
-
-def get_bench_progression(date_str=None) -> dict:
-    """Current bench phase, sessions completed vs target for that phase, best
-    tested 1RM to date, and the upcoming milestone."""
-    sessions = get_bench_sessions()
-    today = _split_today(date_str)
-    phase_key = _phase_for_date(_iso(today))
-    phase = next((p for p in BENCH_PHASES if p["phase"] == phase_key), BENCH_PHASES[0])
-
-    in_phase = [s for s in sessions
-                if _split_today(phase["start"]) <= _split_today(s["session_date"]) <= _split_today(phase["end"])]
-    tested = [s for s in sessions if s.get("is_1rm_attempt") and s.get("one_rep_max")]
-    best_1rm = max((float(s["one_rep_max"]) for s in tested), default=None)
-    last = sessions[-1] if sessions else None
-
-    # next milestone relative to today
-    milestone = None
-    for p in BENCH_PHASES:
-        if _split_today(p["start"]) > today:
-            milestone = {"date": p["start"], "label": f"{p['label']} begins"}
-            break
-
-    return {
-        "current_phase": phase_key,
-        "phase_label": phase["label"],
-        "phase_window": f"{phase['start']} → {phase['end']}",
-        "target": phase["target"],
-        "sessions_completed": len(in_phase),
-        "target_sessions": phase["target_sessions"],
-        "test_window": f"{BENCH_PHASES[1]['start']} → {BENCH_PHASES[1]['end']}",
-        "1rm_tested": best_1rm is not None,
-        "1rm_value": round(best_1rm, 1) if best_1rm is not None else None,
-        "expected_1rm": BENCH_EXPECTED_1RM,
-        "last_session": last,
-        "upcoming_milestone": milestone,
-        "next_milestone": milestone,   # spec alias for upcoming_milestone
-    }
 
 
 # ── Feature 5: weekly split review (used by service + scheduler) ──────────────
 
-def get_split_week_bounds(week_num: int):
-    """(start_date, end_date) strings for week 1/2/3 of the split."""
-    split = get_training_split()
-    start = _split_today(split["start_date"])
-    end = _split_today(split["end_date"])
-    wk_start = start + timedelta(days=7 * (week_num - 1))
-    wk_end = min(wk_start + timedelta(days=6), end)
-    return (_iso(wk_start), _iso(wk_end))
 
-
-def count_gym_sessions_between(start_date: str, end_date: str) -> int:
-    """Number of gym sessions logged in the inclusive [start, end] window."""
-    ph = "%s" if USE_POSTGRES else "?"
-    with get_db() as conn:
-        cur = conn.cursor()
-        try:
-            cur.execute(f"SELECT COUNT(*) AS n FROM gym_sessions "
-                        f"WHERE date >= {ph} AND date <= {ph}", (start_date, end_date))
-            return int(dict(cur.fetchone())["n"])
-        except Exception:
-            return 0

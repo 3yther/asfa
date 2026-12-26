@@ -9,7 +9,7 @@ STARTTLS using SCOUT_EMAIL_USER / SCOUT_EMAIL_PASS, delivering to
 the address in SCOUT_NOTIFY_EMAIL_TO. Discord is optional and only fires when
 DISCORD_WEBHOOK_URL is set. Neither is configured on Railway today, so the live
 channels are the in-app bell and Telegram, both reached through
-services.scheduler._notify. Best-effort throughout — a send failure is logged
+services.alerts.tell. Best-effort throughout — a send failure is logged
 and swallowed, never raised into a scan.
 
 Scout has no alerts table; outcomes are recorded via db.log_audit, matching how
@@ -53,7 +53,7 @@ def send_email(subject: str, html: str, text: str = None) -> tuple:
 
     Skips silently unless BOTH the credentials and a recipient are configured.
     On Railway today none of them are, so this path is dormant: alerts go via
-    the in-app bell and Telegram (see services/scheduler._notify).
+    the in-app bell and Telegram (see services/alerts.tell).
     """
     user = os.environ.get("SCOUT_EMAIL_USER")
     password = os.environ.get("SCOUT_EMAIL_PASS")
@@ -345,6 +345,10 @@ def alert_closing_soon(apprenticeships: list, days: int = 3) -> bool:
     n = len(rows)
     subject = (f"⏳ {_plural(n, 'apprenticeship')} closing "
                f"in ≤{days} day{'' if days == 1 else 's'}")
+    if db.get_notification_prefs().get("job_alerts_enabled"):
+        from services import alerts
+        alerts.tell("Closing soon: " + "; ".join(f"{r['title']}, {r['employer']}" for r in rows[:4])
+                    + (f"; and {n - 4} more" if n > 4 else "") + ".", "scout")
     html = render_email([], rows, heading=subject, urgent=True)
     ok, err = send_email(subject, html)
     _log("closing_soon", subject, ok, err, {"count": n, "days": days})

@@ -1,25 +1,16 @@
-{# ── CSRF wiring ─────────────────────────────────────────────────────────────
-   Exposes the per-session token and patches window.fetch so every
-   POST/PUT/DELETE/PATCH automatically carries X-CSRF-Token (checked by the
-   _csrf_protect before_request hook in app.py). Included at the top of
-   nav.html — i.e. on every navigated screen — and directly by standalone
-   pages that don't render the nav (scout.html). Inline so it executes during
-   parse, before any inline page script or deferred script can call fetch. #}
+{# Adds this session's token to every write a page makes; _csrf_protect in app.py checks it. Inline, so it is in place
+   before any other script can call fetch. #}
 <meta name="csrf-token" content="{{ csrf_token }}">
-<script>
-(function () {
-  const _origFetch = window.fetch;
+<script nonce="{{ nonce }}">
+(() => {
+  const plain = window.fetch;
   window.fetch = (url, opts = {}) => {
-    const method = (opts.method || "GET").toUpperCase();
-    if (["POST", "PUT", "DELETE", "PATCH"].includes(method)) {
-      const token = document.querySelector("meta[name=csrf-token]")?.content || "";
-      if (opts.headers instanceof Headers) {
-        opts.headers.set("X-CSRF-Token", token);
-      } else {
-        opts.headers = { ...(opts.headers || {}), "X-CSRF-Token": token };
-      }
+    if (!["GET", "HEAD"].includes((opts.method || "GET").toUpperCase())) {
+      const headers = new Headers(opts.headers);
+      headers.set("X-CSRF-Token", document.querySelector("meta[name=csrf-token]").content);
+      opts = { ...opts, headers };
     }
-    return _origFetch(url, opts);
+    return plain(url, opts);
   };
 })();
 </script>

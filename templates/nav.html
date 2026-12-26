@@ -1,134 +1,28 @@
-{# ── ASFA top navigation bar — shared across all five screens ──────────────
-   Usage: {% include "nav.html" %} with an `active` variable set to one of:
-   command | agents | system | mission. Self-contained: ships its
-   own UTC clock + mission-day counter so it works on pages without main.js.
-   Also pulls in the CSRF meta tag + fetch wrapper for every screen. #}
+{# The top bar every page shares, plus the stylesheet that gives them one look. Set `active` before including it. #}
 {% include "_csrf.html" %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/after.css') }}">
-{% set ink = {"gym": "鍛", "nutrition": "食", "scout": "探", "scout_roles": "探", "fragrances": "香", "interview": "問", "system": "守", "agents": "衆"}.get(active) %}
+{% set ink = {"day": "日", "gym": "鍛", "nutrition": "食", "scout_roles": "探", "fragrances": "香", "system": "守", "agents": "衆"}.get(active) %}
 {% if ink %}<span class="ink" aria-hidden="true">{{ ink }}</span>{% endif %}
 <nav class="asfa-nav" aria-label="Primary">
-  <div class="nav-left">
-    {# The logo is the way back to the active entrance theme's full-screen menu
-       (/cosmos-theme). menu_url falls back to "/" for guests
-       and for entrance_theme 'none', which has no menu screen. The tabs below
-       are unaffected — the menu is an optional way to navigate, never a
-       required one. #}
-    <a class="nav-logo" href="{{ menu_url | default('/', true) }}"><span class="lb">[</span><span >ASFA</span><span class="rb">]</span></a>
-    <span class="nav-day" id="nav-day" data-decode>DAY --</span>
-  </div>
-  {# Guests only see the screens the demo covers (_GUEST_PAGES in app.py);
-     the rest would just bounce them back to /portfolio. #}
+  <div class="nav-left"><a class="nav-logo" href="{{ menu_url | default('/', true) }}">ASFA</a></div>
   <div class="nav-tabs">
-    <a class="nav-tab {{ 'active' if active == 'command' }}"    href="/">Command</a>
-    <a class="nav-tab {{ 'active' if active == 'gym' }}"        href="/gym">Gym</a>
-    <a class="nav-tab {{ 'active' if active == 'nutrition' }}"  href="/nutrition">Fuel</a>
-    {% if not is_guest %}
-    <a class="nav-tab {{ 'active' if active in ('scout', 'scout_roles') }}" href="/scout/roles">Scout</a>
-    <a class="nav-tab {{ 'active' if active == 'fragrances' }}" href="/fragrances">Scents</a>
-    <a class="nav-tab {{ 'active' if active == 'agents' }}"     href="/agents">Agents</a>
-    <a class="nav-tab {{ 'active' if active == 'mission' }}"    href="/mission-control">Mission&nbsp;Control</a>
-    <a class="nav-tab {{ 'active' if active == 'system' }}"     href="/system">System</a>
-    {% endif %}
-    <a class="nav-tab {{ 'active' if active == 'portfolio' }}"  href="/portfolio">Portfolio</a>
+    {% for key, href, label in [("command", "/", "Command"), ("day", "/day", "Day"), ("gym", "/gym", "Gym"), ("nutrition", "/nutrition", "Fuel"), ("scout_roles", "/scout/roles", "Scout"), ("fragrances", "/fragrances", "Scents"), ("agents", "/agents", "Agents"), ("mission", "/mission-control", "Mission&nbsp;Control"), ("system", "/system", "System"), ("portfolio", "/portfolio", "Portfolio")] -%}
+    <a class="nav-tab{{ ' active' if active == key }}" href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ label | safe }}</a>
+    {% endfor %}
   </div>
   <div class="nav-right">
-    {% if is_guest %}<span class="nav-guest-chip" title="Read-only demo session">GUEST</span>{% endif %}
-    {% if not is_guest %}<a class="nav-mail" href="{{ mail_url }}" target="_blank" rel="noopener">Email</a>{% endif %}
-    <button id="sound-toggle" type="button" title="Toggle UI sounds"
-      onclick="if(window.SoundFX){SoundFX.toggle(); this.textContent = SoundFX.isEnabled() ? '🔊' : '🔇';}">🔇</button>
-    <span class="nav-clock" id="nav-clock">--:--:-- UTC</span>
-    {# Theme-driven rather than a hardcoded cyan: this button sits in the nav on
-       every page, so the literal it used to carry was the last piece of
-       cyberpunk cyan surviving on an otherwise fully themed screen. #}
-    <button id="nav-logout" type="button" title="Log out"
-      style="background:none;border:1px solid rgba(var(--cyan-rgb),.25);color:rgba(var(--cyan-rgb),.55);
-             border-radius:4px;padding:2px 8px;cursor:pointer;font:inherit;font-size:.8em;">Log out</button>
+    <a class="nav-mail" href="{{ mail_url }}" target="_blank" rel="noopener">Email</a>
+    <span class="nav-clock" id="nav-clock"></span>
+    {# Ronin turns this into "Desktop". In a browser there is no desktop to go back to, so it stays hidden. #}
+    <button id="nav-logout" type="button" class="nav-desk"></button>
   </div>
 </nav>
-{% if is_guest %}
-{# Demo watermark. Floats bottom-right rather than sitting under the nav so it
-   costs no layout maths on pages that already offset for the fixed navbar. #}
-<div class="guest-banner">
-  <span class="dot"></span>
-  <span>DEMO MODE — live layout, personal data hidden.</span>
-  <a href="/portfolio">Portfolio</a>
-</div>
-{% endif %}
-<script>
-(function () {
-  // Day 0 — 2026-06-11 (matches initMission() in main.js)
-  var LAUNCH = Date.UTC(2026, 5, 11);
-  var dayEl = document.getElementById("nav-day");
-  var clockEl = document.getElementById("nav-clock");
-
-  // The clock reads in the app timezone (Europe/London), NOT UTC — a bare
-  // getUTCHours() clock showed "19:58 UTC" while the app's real day was 20:58
-  // BST. timeZoneName:"short" surfaces the real zone label (BST / GMT) so it's
-  // never mislabelled again.
-  var FMT = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/London", hour: "2-digit", minute: "2-digit",
-    hour12: false,
-  });
-
-  // When the Settings clock override is active, the whole app stamps logs at a
-  // simulated instant (get_current_time). The nav clock must reflect that too,
-  // or it contradicts every other timestamp on screen. Rather than freeze on the
-  // override, it TICKS FORWARD from it at 1s/s — like a real clock that was just
-  // set to a different time. sim holds the override's epoch ms plus the server
-  // send time it was true at (fetch_time_ms); null means the real clock.
-  var sim = null;
-
-  function paintClock() {
-    if (!clockEl) return;
-    if (sim) {
-      // Advance the override by however much real time has elapsed since the
-      // server reported it. Clamped at 0 so client/server clock skew can never
-      // run the simulated clock backwards past the instant it was set to.
-      var elapsed = Date.now() - sim.fetchMs;
-      if (elapsed < 0) elapsed = 0;
-      clockEl.textContent = FMT.format(new Date(sim.baseMs + elapsed)) + " · SIM";
-    } else {
-      clockEl.textContent = FMT.format(new Date());
-    }
-  }
-
-  function tick() {
-    if (dayEl) dayEl.textContent = "DAY " + Math.floor((Date.now() - LAUNCH) / 86400000);
-    paintClock();
-  }
-  tick();
-  setInterval(tick, 1000);
-
-  // Pull the effective clock from the server: is_simulated + the override
-  // instant. Fails silently on public/guest pages (endpoint is auth-gated) —
-  // there the live Europe/London wall clock above is the right fallback.
-  function syncClock() {
-    fetch("/api/settings/current-time", { credentials: "include" })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) {
-        if (!d) return;
-        sim = d.is_simulated ? {
-          baseMs: new Date(d.current_time).getTime(),
-          fetchMs: d.fetch_time_ms || Date.now(),
-        } : null;
-        paintClock();
-      })
-      .catch(function () { /* keep the real-time fallback */ });
-  }
-  syncClock();
-  // Poll so an override set on another tab/page is picked up within ~15s, and
-  // react instantly to a change made on this page (system-dashboard.js fires
-  // this event on Set/Reset Clock).
-  setInterval(syncClock, 15000);
-  window.addEventListener("asfa:clock-changed", syncClock);
-
-  // Logout — POST (CSRF header added by the fetch wrapper in _csrf.html,
-  // included above), then hard-redirect to the login screen.
-  var lo = document.getElementById("nav-logout");
-  if (lo) lo.addEventListener("click", async function () {
-    try { await fetch("/logout", { method: "POST", credentials: "include" }); } catch (e) {}
-    window.location.href = "/login";
-  });
+<script nonce="{{ nonce }}">
+(() => {
+  const el = document.getElementById("nav-clock"), at = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" });
+  let set = null;  // when the clock has been moved to another day in System, the bar says so
+  const paint = () => { el.textContent = set ? new Date(set).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + ", logging for this day" : at.format(new Date()); el.classList.toggle("moved", !!set); };
+  const ask = () => fetch("/api/settings/current-time").then((r) => r.ok ? r.json() : null).then((d) => { if (d) { set = d.is_simulated ? d.current_time : null; paint(); } }).catch(() => {});
+  paint(); ask(); setInterval(paint, 5000); addEventListener("asfa:clock-changed", ask); addEventListener("focus", ask);
 })();
 </script>

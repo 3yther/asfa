@@ -17,7 +17,7 @@ renders and does not decide. Three things it is responsible for:
     Location is shown, and searchable by name, which is what you want when you
     are choosing where to move to.
 
-Alerts go through services.scheduler._notify, which already writes the in-app
+Alerts go through services.alerts.tell, which writes the in-app
 bell and respects the Telegram toggle. There is deliberately no second sender
 here, and no email or Discord path: neither is configured.
 """
@@ -276,17 +276,17 @@ def channel_states() -> list:
     Never returns a token, a chat id or an address — only a boolean and a
     reason, because this is rendered in a page.
     """
-    from services import telegram_bot
+    from services import alerts
 
     telegram_ok = False
     try:
-        telegram_ok = bool(telegram_bot.is_configured())
+        telegram_ok = bool(alerts.telegram_configured())
     except Exception:
         telegram_ok = False
 
     return [
-        {"key": "bell", "label": "In-app bell", "configured": True,
-         "detail": "Always available — no configuration needed."},
+        {"key": "bell", "label": "Command screen", "configured": True,
+         "detail": "Shown under Reminders. A Mac notification too, if that is on in System."},
         {"key": "telegram", "label": "Telegram", "configured": telegram_ok,
          "detail": ("Bot token and chat ID are set." if telegram_ok else
                     "Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to enable.")},
@@ -294,51 +294,34 @@ def channel_states() -> list:
 
 
 def run_saved_searches() -> dict:
-    """Match each enabled saved search and notify on anything new.
-
-    Uses services.scheduler._notify, which writes the in-app bell and sends
-    Telegram subject to the user's own toggle. No second sender, and no email
-    or Discord path — neither is configured.
-    """
-    from services.scheduler import _notify
+    """Tell you about roles that match a saved search and haven't been mentioned for it before. Runs after each scan."""
+    from services import alerts
 
     summary = {"searches": 0, "notified": 0, "matches": 0}
-    try:
-        searches = db.list_saved_searches()
-    except Exception as e:
-        logger.error("scout_roles: could not list saved searches: %s", e)
+    if not db.get_notification_prefs().get("job_alerts_enabled"):
         return summary
-
-    for search in searches:
+    for search in db.list_saved_searches():
         if not search.get("enabled"):
             continue
         summary["searches"] += 1
         try:
             view = roles_view(search.get("filters") or {}, sort="recent")
         except Exception as e:
-            logger.warning("scout_roles: saved search %s failed: %s",
-                           search.get("id"), e)
+            logger.warning("scout_roles: saved search %s failed: %s", search.get("id"), e)
             continue
-
-        new_cards = [c for group in ("level_4_plus", "level_unknown")
-                     for c in view["groups"][group] if c["is_new"]]
-        summary["matches"] += len(new_cards)
-        db.record_saved_search_run(search["id"], len(new_cards))
-        if not new_cards:
+        cards = [c for group in ("level_4_plus", "level_unknown") for c in view["groups"][group]]
+        key = f"search_seen:{search['id']}"
+        seen = db.kv_get(key)
+        known = set(json.loads(seen or "[]"))
+        # The first run only learns what is already there, or a new search would announce everything at once.
+        fresh = [c for c in cards if c["ref"] not in known] if seen is not None else []
+        db.kv_set(key, json.dumps(sorted(known | {c["ref"] for c in cards})))
+        summary["matches"] += len(fresh)
+        db.record_saved_search_run(search["id"], len(fresh))
+        if not fresh:
             continue
-
-        channels = search.get("channel_list") or ["bell"]
-        lines = [f"\U0001f50e {search['name']} — "
-                 f"{len(new_cards)} new role{'' if len(new_cards) == 1 else 's'}"]
-        for card in new_cards[:8]:
-            star = "★ " if card["starred"] else ""
-            level = f"L{card['level']}" if card["level"] else "L?"
-            lines.append(f"{star}{level} {card['title']} — {card['employer']}")
-        if len(new_cards) > 8:
-            lines.append(f"...and {len(new_cards) - 8} more")
-
-        _notify("\n".join(lines), kind="info",
-                telegram="telegram" in channels)
+        names = "; ".join(f"{c['title']}, {c['employer']}" for c in fresh[:4])
+        more = f"; and {len(fresh) - 4} more" if len(fresh) > 4 else ""
+        alerts.tell(f"{len(fresh)} new for “{search['name']}”: {names}{more}.", "scout")
         summary["notified"] += 1
-
     return summary

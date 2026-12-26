@@ -89,14 +89,6 @@ def _post(c, url, payload=None, method="POST"):
 
 # ── The gate ────────────────────────────────────────────────────────────────
 
-def test_every_hub_route_is_behind_the_auth_gate():
-    c = _client(login=False)
-    for url in ("/api/scout/roles", "/api/scout/roles/VAC7000001",
-                "/api/scout/excluded", "/api/scout/tracker",
-                "/api/scout/upcoming", "/api/scout/alerts"):
-        assert c.get(url).status_code == 401, url
-    assert c.get("/scout/roles").status_code in (302, 401)
-
 
 def test_a_write_without_a_csrf_token_is_refused():
     c = _client()

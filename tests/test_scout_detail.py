@@ -509,10 +509,3 @@ def test_the_detail_job_swallows_its_own_failures(monkeypatch):
     app_module.apprenticeship_detail_job()      # must not raise
 
 
-def test_counts_are_reported_for_the_fetch():
-    _keep_listing()
-    scout_detail.fetch_missing_details(
-        scraper=_stub(GovUkScraper(min_interval=0)))
-    counts = db.count_scout_job_details()
-    assert counts["total"] == 1
-    assert counts["by_status"].get("ok") == 1

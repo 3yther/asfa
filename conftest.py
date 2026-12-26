@@ -12,8 +12,7 @@ That can only ever work for whichever module Python imports first. `database.py`
 reads ASFA_DB_PATH exactly once, at import, into the module global SQLITE_PATH.
 By the time the second test module runs its assignment `database` is already in
 sys.modules, so the write is inert and that module silently shares the first
-module's file. The same applies to APP_PASSWORD, which `app.py` captures into a
-module global.
+module's file.
 
 The result was a suite that passed file-by-file and failed as a whole — 232
 tests, 3 failures and 7 errors on a full run, 0 in isolation — because meals,
@@ -31,11 +30,8 @@ What this file does instead
    and clears the `_*_READY` latches that make the lazy `_ensure_*_table()`
    helpers no-ops after their first call. Without step 3 a swapped-in database
    would have no tables.
-4. Re-syncs `app.APP_PASSWORD` from the environment, so `test_api_keys.py` —
-   the only module that actually POSTs /login — can set its own passphrase.
-
 Adding a new test module requires nothing here. It may keep its own
-ASFA_DB_PATH/APP_PASSWORD preamble (harmless) or drop it entirely.
+ASFA_DB_PATH preamble (harmless) or drop it entirely.
 """
 import os
 import sys
@@ -49,8 +45,7 @@ if _ROOT not in sys.path:
 # ── Canonical test environment ───────────────────────────────────────────────
 # Set before `database`/`app` are imported below — that ordering is the whole
 # point of doing this in a root conftest rather than per module.
-os.environ["ASFA_BG_STARTED"] = "1"      # no APScheduler, no Telegram bot
-os.environ["APP_PASSWORD"] = "test-pass"
+os.environ["ASFA_BG_STARTED"] = "1"      # no scheduler
 os.environ["SECRET_KEY"] = "test-secret"
 os.environ.setdefault("ASFA_TZ", "Europe/London")   # pin the canonical day
 os.environ.pop("DATABASE_URL", None)     # force SQLite, never a real Postgres
@@ -60,15 +55,12 @@ os.environ["ASFA_DB_PATH"] = os.path.join(
 import database as db      # noqa: E402  — must follow the env pins above
 import app as app_module   # noqa: E402  — runs every init_* against the session DB
 
-# Rate limiting would 429 across the many logins/requests a full run makes.
-app_module.limiter.enabled = False
-app_module.app.config.update(TESTING=True, SESSION_COOKIE_SECURE=False)
+app_module.app.config.update(TESTING=True)
 
 # Mirrors the boot sequence in app.py. Re-run per module against its fresh file.
 _INIT_STEPS = (
     db.init_db,
-    db.init_agents_db,
-    db.init_agent_data,
+    db.init_audit_log,
     db.init_gym_data,
     db.init_workout_plan,
     db.init_fragrance_data,
@@ -123,9 +115,5 @@ def _isolate_module_db(tmp_path_factory, request):
     with app_module.app.app_context():
         orm.session.remove()           # scoped per app context, so clear inside
         orm.create_all()
-
-    # app.py captures APP_PASSWORD into a module global at import; a module that
-    # sets its own passphrase (test_api_keys.py) needs it re-read here.
-    app_module.APP_PASSWORD = os.environ.get("APP_PASSWORD")
 
     yield

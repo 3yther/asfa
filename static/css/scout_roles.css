@@ -80,7 +80,7 @@
 }
 
 .sr-mark {
-  font-family: var(--mono, monospace);
+  font-family: Inter, system-ui, sans-serif;
   font-size: 0.82rem; font-weight: 700; letter-spacing: 0;
   color: var(--cyan); text-decoration: none;
   display: inline-flex; align-items: center;
@@ -295,12 +295,12 @@ textarea.sr-input { min-height: 72px; padding: 10px 12px; line-height: 1.45; res
   margin-bottom: var(--s3, 12px);
 }
 .sr-group-head h2 {
-  margin: 0; font-family: var(--mono, monospace);
+  margin: 0; font-family: Inter, system-ui, sans-serif;
   font-size: 0.82rem; font-weight: 700; letter-spacing: 0;
   text-transform: none; color: var(--cyan);
 }
 .sr-group-head .n {
-  font-family: var(--mono, monospace); font-size: 0.82rem; color: var(--sr-ink-2);
+  font-family: Inter, system-ui, sans-serif; font-size: 0.82rem; color: var(--sr-ink-2);
 }
 .sr-group-note { margin: 0; font-size: 0.82rem; color: var(--sr-ink-2); }
 
@@ -335,7 +335,7 @@ textarea.sr-input { min-height: 72px; padding: 10px 12px; line-height: 1.45; res
 .sr-tile {
   width: 44px; height: 44px; border-radius: var(--r-md, 5px);
   display: grid; place-items: center;
-  font-family: var(--mono, monospace); font-size: 0.82rem; font-weight: 700;
+  font-family: Inter, system-ui, sans-serif; font-size: 0.82rem; font-weight: 700;
   letter-spacing: 0;
   /* --sr-tile is set per card from the employer's stable series token. Dark
      ink on the fill measured 5.3-13.0 in both themes. */
@@ -366,7 +366,7 @@ textarea.sr-input { min-height: 72px; padding: 10px 12px; line-height: 1.45; res
 
 .sr-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
 .sr-badge {
-  font-family: var(--mono, monospace);
+  font-family: Inter, system-ui, sans-serif;
   font-size: 0.82rem; font-weight: 700; letter-spacing: 0;
   padding: 3px 7px; border-radius: 3px;
   border: 1px solid color-mix(in srgb, var(--sr-badge, var(--cyan)) 45%, transparent);
@@ -457,7 +457,7 @@ textarea.sr-input { min-height: 72px; padding: 10px 12px; line-height: 1.45; res
 .sr-ex-row h3 { margin: 0 0 2px; font-size: .9rem; font-weight: 700; }
 .sr-ex-why { margin: 6px 0 10px; font-size: 0.82rem; color: var(--sr-ink-2); }
 .sr-ex-why code {
-  font-family: var(--mono, monospace); font-size: 0.82rem;
+  font-family: Inter, system-ui, sans-serif; font-size: 0.82rem;
   color: var(--amber);
 }
 .sr-ex-actions { display: flex; flex-wrap: wrap; gap: var(--s2, 8px); }
@@ -486,11 +486,11 @@ textarea.sr-input { min-height: 72px; padding: 10px 12px; line-height: 1.45; res
   padding: 6px 6px 10px;
 }
 .sr-col-head h3 {
-  margin: 0; font-family: var(--mono, monospace);
+  margin: 0; font-family: Inter, system-ui, sans-serif;
   font-size: 0.82rem; font-weight: 700; letter-spacing: 0;
   text-transform: none; color: var(--sr-ink-2);
 }
-.sr-col-head .n { font-family: var(--mono, monospace); font-size: 0.82rem; color: var(--sr-ink-2); }
+.sr-col-head .n { font-family: Inter, system-ui, sans-serif; font-size: 0.82rem; color: var(--sr-ink-2); }
 
 .sr-tcard {
   border: 1px solid var(--sr-edge); border-radius: var(--r-sm, 3px);
@@ -502,7 +502,7 @@ textarea.sr-input { min-height: 72px; padding: 10px 12px; line-height: 1.45; res
 .sr-tcard h4 { margin: 0 0 2px; font-size: .85rem; font-weight: 700; line-height: 1.3; }
 .sr-tcard .co { margin: 0 0 6px; font-size: 0.82rem; color: var(--sr-ink-2); }
 .sr-tcard .kind {
-  font-family: var(--mono, monospace); font-size: 0.82rem;
+  font-family: Inter, system-ui, sans-serif; font-size: 0.82rem;
   letter-spacing: 0; text-transform: none; color: var(--cyan);
 }
 .sr-tcard .when { margin: 0 0 8px; font-size: 0.82rem; color: var(--sr-ink-2); }
@@ -523,7 +523,7 @@ textarea.sr-input { min-height: 72px; padding: 10px 12px; line-height: 1.45; res
 .sr-year-head, .sr-year-row { display: grid; grid-template-columns: 180px repeat(12, 1fr); }
 .sr-year-head { position: sticky; top: 56px; background: var(--bg); z-index: 5; }
 .sr-year-head span {
-  font-family: var(--mono, monospace); font-size: 0.82rem; font-weight: 700;
+  font-family: Inter, system-ui, sans-serif; font-size: 0.82rem; font-weight: 700;
   letter-spacing: 0; text-transform: none; color: var(--sr-ink-2);
   text-align: center; padding: 8px 0;
 }
@@ -558,7 +558,7 @@ textarea.sr-input { min-height: 72px; padding: 10px 12px; line-height: 1.45; res
 .sr-strip { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; margin: 8px 0; }
 .sr-strip span {
   height: 22px; border-radius: 2px; display: grid; place-items: center;
-  font-family: var(--mono, monospace); font-size: 0.82rem; letter-spacing: 0;
+  font-family: Inter, system-ui, sans-serif; font-size: 0.82rem; letter-spacing: 0;
   color: var(--sr-ink-2); border: 1px solid var(--sr-edge);
 }
 .sr-strip span.on {
@@ -595,7 +595,7 @@ textarea.sr-input { min-height: 72px; padding: 10px 12px; line-height: 1.45; res
 }
 .sr-channel .lbl { font-weight: 700; font-size: .9rem; flex: 1 1 140px; }
 .sr-state {
-  font-family: var(--mono, monospace); font-size: 0.82rem; font-weight: 700;
+  font-family: Inter, system-ui, sans-serif; font-size: 0.82rem; font-weight: 700;
   letter-spacing: 0; padding: 4px 8px; border-radius: 3px;
 }
 .sr-state.on {

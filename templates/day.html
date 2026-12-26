@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>{% with title = "Day" %}{% include "_head.html" %}{% endwith %}</head>
+<body>
+{% include "nav.html" with context %}
+<main class="page">
+  <h1 class="screen-title">Day</h1>
+  <div class="cols">
+    <div>
+      <section><h2>Reminders</h2><div id="reminders" aria-busy="true"></div></section>
+      <section><h2>Supplements</h2><div id="supps" aria-busy="true"></div></section>
+      <section><h2>Goals this month</h2><div id="goals" aria-busy="true"></div>
+        <form id="goal-form"><label>Goal<input name="title" required maxlength="120" placeholder="Bench 70 kg for five"></label><label>How you’ll know<input name="target" maxlength="120" placeholder="5 reps at 70 kg"></label><button class="go">Add</button></form></section>
+      <section><h2>Take your data</h2><p class="soft">Everything you’ve logged, as spreadsheets in one zip.</p><button class="quiet" id="export" type="button">Download</button></section>
+    </div>
+    <div>
+      <section><h2>Focus</h2><p class="big" id="clock" role="timer">0:00</p><p class="soft" id="focus-day"></p><div class="row"><button class="go" id="focus" type="button">Start</button></div></section>
+      <section><h2>How was today?</h2><form id="reflect"><fieldset class="score" id="score"><legend class="sr-only">Out of ten</legend></fieldset><label style="flex-basis:100%">What happened<textarea name="content" maxlength="2000"></textarea></label><button class="go">Save</button></form><div id="past" aria-busy="true"></div></section>
+      <section><h2>Money</h2><div id="month" aria-busy="true"></div>
+        <form id="spend"><label>Amount, £<input name="amount" inputmode="decimal" required placeholder="4.50"></label><label>On<select name="category"><option value="food">Food</option><option value="transport">Transport</option><option value="fun">Fun</option><option value="shopping">Shopping</option><option value="other">Other</option></select></label><label>Where<input name="merchant" maxlength="80"></label><button class="go">Add</button></form><div id="recent" aria-busy="true"></div></section>
+    </div>
+  </div>
+</main>
+<script src="{{ url_for('static', filename='js/ui.js') }}"></script><script src="{{ url_for('static', filename='js/day.js') }}"></script>
+</body>
+</html>

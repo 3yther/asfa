@@ -1,6 +1,7 @@
 /* The look every inside page shares. Linked from nav.html, so it loads last and has the final word.
    Ink on night: names and numbers in Yuji, words in Inter, thin rules instead of boxes, one red character per page. */
 @font-face{font-family:Yuji;src:url(../fonts/yuji.woff2);font-display:block}
+@font-face{font-family:Inter;src:url(../fonts/inter.woff2);font-weight:100 900;font-display:swap}
 @font-face{font-family:Ink;src:url(../fonts/ink.woff2);font-display:block}
 :root{--paper:#f3eee2;--ice:#8fdcf0;--red2:#e5383b;--soft:#a9bac4;--gold2:#ffc46b;--rule:rgba(143,220,240,.17);--night:#05080d;
  --bg:#05080d;--card-bg:transparent;--card-bg-solid:#0b1219;--panel:transparent;--panel-2:rgba(143,220,240,.05);--primary:#8fdcf0;--primary-hi:#c3eefa;--cyan:#8fdcf0;--cyan-hi:#c3eefa;--cyan-glow:transparent;--purple:#b9a7e8;--gold:#ffc46b;--text:#f3eee2;--text-sec:#c9d3d8;--muted:#9fb0ba;--grad:#f3eee2;--line:rgba(143,220,240,.17);--line-bright:rgba(143,220,240,.3);
@@ -15,19 +16,21 @@ html{scrollbar-color:#31434e transparent}
 .asfa-nav .nav-tab:hover{color:var(--paper)}.asfa-nav .nav-tab.active{color:var(--paper)}.asfa-nav .nav-tab.active::after{content:'';position:absolute;left:-3px;right:-5px;bottom:7px;height:3px;background:var(--red2);clip-path:polygon(0 45%,12% 10%,88% 0,100% 40%,86% 80%,10% 100%)}
 .asfa-nav .nav-clock{font:400 14px/1 Inter,system-ui,sans-serif;color:var(--soft);text-shadow:none;font-variant-numeric:tabular-nums}.asfa-nav .nav-mail{font-size:15px;color:var(--ice);text-decoration:none}.asfa-nav .nav-mail:hover{color:var(--paper)}
 .asfa-nav #nav-logout{border:0!important;color:var(--soft)!important;font-size:15px!important;padding:4px 0!important}.asfa-nav #nav-logout:hover{color:var(--paper)!important}
-.asfa-nav #sound-toggle{padding:0;filter:grayscale(1);opacity:.6}
 .asfa-nav :is(a,button):focus-visible{outline:2px solid var(--ice);outline-offset:2px}
-@media (max-width:1180px){.asfa-nav .nav-clock,.asfa-nav #sound-toggle{display:none}}
+@media (max-width:1180px){.asfa-nav .nav-clock{display:none}}
+
+.asfa-nav .nav-desk:empty{display:none}.asfa-nav .nav-clock.moved{display:inline;color:var(--gold2)}
 
 /* the page's character, painted behind it */
 .ink{position:fixed;z-index:-1;right:1.5vw;top:50%;translate:0 -47%;font:400 min(66vh,40vw)/1 Ink,serif;color:var(--red2);opacity:.165;pointer-events:none;user-select:none;-webkit-mask:linear-gradient(100deg,#000 45%,transparent 55%) 100% 0/230% 100%;mask:linear-gradient(100deg,#000 45%,transparent 55%) 100% 0/230% 100%;animation:ink 1.1s .1s cubic-bezier(.3,.1,.2,1) forwards}
 @keyframes ink{to{-webkit-mask-position:0 0;mask-position:0 0}}
 @media (max-width:1000px){.ink{opacity:.1}}@media (prefers-reduced-motion:reduce){.ink{animation:none;-webkit-mask:none;mask:none}}
 
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
 /* pages */
 body:not(.hive,.control){background:radial-gradient(ellipse 70vw 60vh at 88% 45%,rgba(70,16,20,.23),transparent 70%),var(--night);background-attachment:fixed;color:var(--paper);font-family:Inter,-apple-system,system-ui,sans-serif;font-size:16.5px}
 body:not(.hive,.control)::before,body:not(.hive,.control)::after,.page-corner,.corner-bl,.corner-br,.sci-fi-panel::before,.sci-fi-panel::after,.card::before,.card::after{display:none!important}
-#starfield-bg{opacity:.45}
 :is(.gym-screen,.nutrition-screen,.frag-screen,.iv-screen,.agents-screen,.screen-placeholder){max-width:min(1240px,94vw)!important;margin:0 auto 0 3.2vw!important;padding:clamp(30px,5.4vh,60px) 0 110px!important;width:auto!important}
 @media (min-width:1900px){:is(.gym-screen,.nutrition-screen,.frag-screen,.iv-screen,.agents-screen,.screen-placeholder){max-width:1440px!important}}
 :is(.gym-head,.nutrition-head,.frag-head,.iv-head){text-align:left!important;margin:0 0 30px!important;padding:0!important}

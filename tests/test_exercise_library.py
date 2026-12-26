@@ -135,14 +135,6 @@ def test_10_pagination():
     print("  10. pagination: per_page=2 -> 3 pages, last page 1 row  OK")
 
 
-def test_11_facets():
-    f = db.get_exercise_facets()
-    assert "upper legs" in f["categories"] and "chest" in f["categories"]
-    assert "body weight" in f["equipment"] and "barbell" in f["equipment"]
-    assert "beginner" in f["difficulties"], f["difficulties"]   # from test_4
-    print("  11. facets expose categories/equipment/difficulties  OK")
-
-
 def test_12_skips_bad_records():
     bad = [{"name": "no id here"}, {"id": "0009"}, {"id": "0010", "name": "ok row"}]
     res = sync.sync(bad, dry_run=False)
@@ -176,9 +168,6 @@ def test_14_routes():
 
     assert client.get("/api/exercises/nope").status_code == 404
 
-    r = client.get("/api/exercises/facets")
-    assert r.status_code == 200 and "chest" in r.get_json()["categories"]
-
     r = client.post("/api/exercises/0001/add-to-workout",
                     headers={"X-CSRF-Token": "tok"})
     assert r.status_code == 200, r.get_data(as_text=True)
@@ -188,7 +177,7 @@ def test_14_routes():
     # The standalone browse page was removed — discovery is now inline on /gym.
     # The data APIs above stay; only the page route is gone.
     assert client.get("/gym/exercises").status_code == 404
-    print("  14. routes: list/detail/404/facets/add-to-workout; page removed  OK")
+    print("  14. routes: list/detail/404/add-to-workout; page removed  OK")
 
 
 def test_15_existing_gym_unaffected():
