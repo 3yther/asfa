@@ -5,6 +5,10 @@ import * as THREE from 'three';
 const $ = s => document.querySelector(s), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const C = h => new THREE.Color(h), ICE = C(0x8fdcf0), PAPER = C(0xf3eee2), GOLD = C(0xffc46b), RED = C(0xe5383b);
+// Ronin's expansion ends on this page's first frame, so with ?in=expand the core is already formed and waits, still, until
+// the desktop says it is on screen. Then your areas grow out of it. Ronin's web/src/mind.js mirrors core() and its shading.
+const landed = !still && new URLSearchParams(location.search).get('in') === 'expand'; let hold = landed;
+if (landed) { document.body.classList.add('landing'); history.replaceState(null, '', location.pathname); }
 let seed = 20261225; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const ball = () => { for (;;) { const v = new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1); if (v.lengthSq() < 1) return v; } };
 
@@ -12,11 +16,11 @@ const canvas = $('#hive');
 const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 gl.setClearColor(0x05080d, 1);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 1, .1, 80), mind = new THREE.Group(); scene.add(mind);
-const U = { uT: { value: 0 }, uIn: { value: still ? 1 : 0 }, uPx: { value: 1 }, uFocus: { value: -1 }, uDim: { value: 0 }, uRing: { value: new THREE.Vector4(0, 0, 0, -99) }, uHot: { value: -1 }, uBuzz: { value: 0 }, uAsp: { value: 1 }, uTouch: { value: new THREE.Vector3(9, 9, 0) } };
+const U = { uT: { value: 0 }, uIn: { value: still || landed ? 1 : 0 }, uOpen: { value: still ? 1 : 0 }, uPx: { value: 1 }, uFocus: { value: -1 }, uDim: { value: 0 }, uRing: { value: new THREE.Vector4(0, 0, 0, -99) }, uHot: { value: -1 }, uBuzz: { value: 0 }, uAsp: { value: 1 }, uTouch: { value: new THREE.Vector3(9, 9, 0) } };
 
 // Everything flies in from the dark and settles, then breathes. `area` is -1 for the core.
-const MOVE = `uniform float uT,uIn,uPx,uFocus,uDim,uHot; uniform vec4 uRing; attribute vec3 from; attribute float area,seed,fire;
-  vec3 place(vec3 p,vec3 f,float s,float a){ float k=clamp(uIn*1.7-s*.7,0.,1.); k=1.-pow(1.-k,4.);
+const MOVE = `uniform float uT,uIn,uOpen,uPx,uFocus,uDim,uHot; uniform vec4 uRing; attribute vec3 from; attribute float area,seed,fire;
+  vec3 place(vec3 p,vec3 f,float s,float a){ float k=clamp((a<0.?uIn:uOpen)*1.7-s*.7,0.,1.); k=1.-pow(1.-k,4.);
     vec3 w=vec3(sin(uT*.42+s*31.),cos(uT*.37+s*47.),sin(uT*.33+s*23.))*(a<0.?.035:.05); return mix(f,p+w,k); }
   float ring(vec3 p){ float d=length(p-uRing.xyz),r=(uT-uRing.w)*3.4; return exp(-pow((d-r)*2.6,2.))*exp(-(uT-uRing.w)*.7)*step(0.,uT-uRing.w); }
   // a nerve firing: a hard flash, a quick fall, and a faint afterglow
@@ -30,13 +34,13 @@ const dotMat = new THREE.ShaderMaterial({ ...add, uniforms: U,
   vertexShader: MOVE + `attribute vec3 color; attribute float size,idx; varying vec3 vC; varying float vA,vS;
     void main(){ vec3 p=place(position,from,seed,area); float g=ring(p),h=step(abs(idx-uHot),.5),z=zap(); vC=mix(color,vec3(1.,.93,.8),clamp(g*.8+h,0.,1.)); vC=mix(vC,vec3(.72,.93,1.),clamp(z*1.3,0.,1.));
       float tw=.72+.28*sin(uT*(.8+seed*2.2)+seed*60.); vec4 m=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; float q=touch(gl_Position,m.z); vC=mix(vC,vec3(.86,.96,1.),clamp(q*.8,0.,1.));
-      float s=size*(1.+g*1.5+h*1.2+q*1.25)+z*(area<0.?2.5:3.8); vS=s; gl_PointSize=min(120.,s*uPx*58./-m.z); vA=(tw+g*1.4+h+z*1.9+q*1.5)*lit(area)*smoothstep(0.,.25,uIn)*smoothstep(-26.,-9.,m.z); }`,
+      float s=size*(1.+g*1.5+h*1.2+q*1.25)+z*(area<0.?2.5:3.8); vS=s; gl_PointSize=min(120.,s*uPx*58./-m.z); vA=(tw+g*1.4+h+z*1.9+q*1.5)*lit(area)*smoothstep(0.,.25,area<0.?uIn:uOpen)*smoothstep(-26.,-9.,m.z); }`,
   fragmentShader: `varying vec3 vC; varying float vA,vS; void main(){ vec2 p=gl_PointCoord*2.-1.; float r=dot(p,p); if(r>1.)discard;
       float core=exp(-r*20.),halo=exp(-r*4.)*(1.-r); gl_FragColor=vec4(vC*(core*2.2+halo*.55),vA); }` });
 const lineMat = new THREE.ShaderMaterial({ ...add, uniforms: U,
   vertexShader: MOVE + `attribute vec3 color; attribute float a,t,lane; varying vec3 vC; varying float vA,vT,vL,vR,vZ,vQ;
     void main(){ vec3 p=place(position,from,seed,area); vR=ring(p); vZ=zap(); vC=color; vT=t; vL=lane; vec4 m=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; vQ=touch(gl_Position,m.z);
-      vA=a*lit(area)*smoothstep(.55,1.,uIn)*smoothstep(-26.,-9.,m.z); }`,
+      vA=a*lit(area)*smoothstep(.55,1.,area<0.?uIn:uOpen)*smoothstep(-26.,-9.,m.z); }`,
   // lane<0: a plain thread. lane>=0: a nerve, with sparks running along it.
   fragmentShader: `uniform float uT; varying vec3 vC; varying float vA,vT,vL,vR,vZ,vQ; void main(){ float s=0.; vec3 c=vC;
       if(vL>=0.){ float f=fract(uT*(.16+.05*fract(vL*3.7))+fract(vL*.618)),d=vT-f; s=exp(-d*d*(d<0.?900.:6000.))*7.; c=mix(c,vec3(1.,.95,.85),clamp(s*.2,0.,1.)); }
@@ -102,6 +106,7 @@ function build(data) {
     for (let b = 0; b < 3; b++) { const e = hub.clone().normalize().multiplyScalar(1.25).add(ball().multiplyScalar(.35)), mid = hub.clone().lerp(e, .5).add(ball().multiplyScalar(.62)), cv = new THREE.QuadraticBezierCurve3(hub, mid, e), f = far();
       L.push({ pts: cv.getPoints(26).map((p, j) => ({ p, f: f.clone().lerp(H.f, 1 - j / 26), k: H.k })), c: a.nodes.some(o => o.fresh) ? GOLD : ICE, a: .3, area: h, lane: h * 7.3 + b * 2.9 }); }
   });
+  if (landed) P.forEach(o => { o.f = o.p.clone().normalize().multiplyScalar(1.2 + .3 * o.k); }), L.forEach(l => l.pts.forEach(q => { q.f = q.p.clone().normalize().multiplyScalar(1.2); }));
   const w = threads(L), c = cloud(P); live.add(w, c); live.fire = c.geometry.attributes.fire; live.dots = P; labels();
 }
 function ripple(key) { const h = hubs.find(q => q.key === key); U.uRing.value.set(...(h ? h.p.toArray() : [0, 0, 0]), U.uT.value); }
@@ -128,7 +133,7 @@ function strike(big) { const a = near(new THREE.Vector3(), 1.15, 2.2), b = near(
 function reach(h, back) { const H = hubs[h]; if (!H || !live.fire) return; const a = near(H.p, 0, H.p.length() - .55), ends = back ? [H.p, a.p] : [a.p, H.p], bow = ball().multiplyScalar(.5), mid = ends[0].clone().lerp(ends[1], .5).add(bow), c = new THREE.QuadraticBezierCurve3(ends[0], mid, ends[1]); bolt(c.getPoints(SEG), .3 + Math.random() * .16, .34, .9); impulse(a, back ? 20 : 8);
   const t = U.uT.value; live.dots.forEach((o, i) => { if (o.a === h) live.fire.array[i] = t + (back ? 0 : .07) + o.p.distanceTo(H.p) * .22 + Math.random() * .05; }); live.fire.needsUpdate = true; buzz = Math.min(1, buzz + .3); }
 let buzz = 0, wait = .2, storm = 9, left = 0;
-function electric(dt) { if (still || U.uIn.value < .95) return; wait -= dt; storm -= dt;
+function electric(dt) { if (still || U.uOpen.value < .95) return; wait -= dt; storm -= dt;
   if (storm < 0) { left = 7 + Math.random() * 8 | 0; storm = 8 + Math.random() * 13; }
   if (wait < 0) { const r = Math.random(); if (left > 0) { left--; strike(r < .45); if (r > .72) reach(Math.random() * hubs.length | 0); wait = .03 + Math.random() * .13; } else { if (r < .55) impulse(web.pts[Math.random() * web.pts.length | 0], 8 + Math.random() * 9); else if (r < .85) strike(false); else if (r < .93) strike(true); else reach(Math.random() * hubs.length | 0, Math.random() < .5); wait = .1 - Math.log(1 - Math.random()) * .42; } }
   buzz *= Math.exp(-dt * 3.4); U.uBuzz.value = buzz; }
@@ -152,7 +157,7 @@ const at = p => { v3.copy(p).applyMatrix4(mind.matrixWorld); const z = v3.clone(
 
 // ── looking around ──
 let W = 1, H0 = 1, spin = 0, tilt = .06, vs = 0, drag = null, mx = 0, my = 0, px = -9, py = -9, hot = -1, last = 0;
-const eye = new THREE.Vector3(0, 0, 13), aim = new THREE.Vector3(), eyeT = eye.clone(), aimT = aim.clone();
+const eye = new THREE.Vector3(0, 0, landed ? (innerWidth / innerHeight > 2 ? 11.4 : 12.6) : 13), aim = new THREE.Vector3(0, landed ? .05 : 0, 0), eyeT = eye.clone(), aimT = aim.clone();
 function look(i) { focus = i; U.uFocus.value = i; document.body.classList.toggle('near', i >= 0); hubs.forEach((h, j) => h.el.setAttribute('aria-pressed', j === i)); sheet(); }
 function sheet() { const s = $('#sheet'); if (focus < 0) { s.inert = true; return; } const h = hubs[focus]; s.inert = false; s.querySelector('h2').textContent = h.name; s.querySelector('.stat').textContent = h.stat; s.querySelector('.lab').textContent = h.label;
   const ul = s.querySelector('ul'); ul.innerHTML = ''; h.nodes.forEach((o, k) => { const li = document.createElement('li'); if (o.fresh) li.className = 'fresh'; li.innerHTML = '<span></span><i></i>'; li.firstChild.textContent = o.t; li.lastChild.textContent = o.d; const id = nodes.findIndex(q => q.h === focus && !q.hub) + k; li.onmouseenter = () => { U.uHot.value = id; }; li.onmouseleave = () => { U.uHot.value = -1; }; ul.append(li); }); ul.scrollTop = 0; s.querySelector('a').href = h.page; s.querySelector('a').textContent = `Open ${h.name}`; }
@@ -170,16 +175,18 @@ function pick() { let b = -1, bd = 17 * 17; if (px >= 0 && !drag) nodes.forEach(
   if (hot >= 0) { const [x, y] = at(nodes[hot].p); tip.style.transform = `translate(${Math.min(x + 16, W - 300)}px,${y - 12}px)`; } }
 
 function step(dt) {
-  U.uT.value += dt; U.uIn.value = Math.min(1, U.uIn.value + dt / 2.1); electric(dt); play(dt); burn(dt); U.uDim.value += ((focus >= 0 ? 1 : 0) - U.uDim.value) * Math.min(1, dt * 5);
+  U.uT.value += dt; U.uIn.value = Math.min(1, U.uIn.value + dt / 2.1); U.uOpen.value = landed ? Math.min(1, U.uOpen.value + dt / 1.7) : U.uIn.value; electric(dt); play(dt); burn(dt); U.uDim.value += ((focus >= 0 ? 1 : 0) - U.uDim.value) * Math.min(1, dt * 5);
   if (!drag) { vs *= Math.exp(-dt * 2.5); spin += vs + (still || focus >= 0 ? 0 : dt * .035 * Math.cos(U.uT.value * .11)); if (focus < 0) tilt += (.06 - tilt) * dt * .4; }
   mind.rotation.set(tilt, spin, 0); mind.updateMatrixWorld();
-  dials.forEach((d, i) => { d.rotation.z += dt * (i ? -.03 : .045); d.material.opacity = .32 * U.uIn.value * (1 - U.uDim.value * .8); });
+  dials.forEach((d, i) => { d.rotation.z += dt * (i ? -.03 : .045); d.material.opacity = .32 * U.uOpen.value * (1 - U.uDim.value * .8); });
   if (focus >= 0) { const p = hubs[focus].p.clone().applyMatrix4(mind.matrixWorld); aimT.copy(p); aimT.x += .75; eyeT.copy(p).add(new THREE.Vector3(.75, .1, 4.4)); } else { aimT.set(0, .05, 0); eyeT.set(mx * .5, -my * .3, W / H0 > 2 ? 11.4 : 12.6); }
   const k = 1 - Math.exp(-dt * 3.2); eye.lerp(eyeT, k); aim.lerp(aimT, k); cam.position.copy(eye); cam.lookAt(aim); cam.updateMatrixWorld();
-  hubs.forEach((h, i) => { const [x, y] = at(h.p); h.el.style.transform = `translate(${x}px,${y}px)`; h.el.style.opacity = U.uIn.value < .8 ? 0 : focus < 0 ? 1 : i === focus ? 1 : 0; h.el.style.pointerEvents = focus < 0 || i === focus ? '' : 'none'; });
+  hubs.forEach((h, i) => { const [x, y] = at(h.p); h.el.style.transform = `translate(${x}px,${y}px)`; h.el.style.opacity = U.uOpen.value < .8 ? 0 : focus < 0 ? 1 : i === focus ? 1 : 0; h.el.style.pointerEvents = focus < 0 || i === focus ? '' : 'none'; });
   pick();
 }
-function frame(t) { requestAnimationFrame(frame); if (document.hidden) { last = t; return; } const dt = Math.min(.05, (t - last) / 1000); last = t; step(dt); gl.render(scene, cam); }
+function frame(t) { requestAnimationFrame(frame); if (document.hidden) { last = t; return; } const dt = Math.min(.05, (t - last) / 1000); last = t; step(hold ? 0 : dt); gl.render(scene, cam); }
+function land() { if (!hold) return; hold = false; document.body.classList.add('landed'); }
+if (landed) { let n = 0; const i = setInterval(() => { if (!hold) clearInterval(i); else if (!document.hidden && ++n > 24) land(); }, 250); }   // opened by hand: don't wait for ever
 
 // ── the page around it ──
 const token = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
@@ -203,4 +210,4 @@ function clock() { const d = new Date(); $('#hm').textContent = d.toLocaleTimeSt
 
 mind.add(glow, ...core(), ...dials, boltMesh); clock();
 load().then(() => { requestAnimationFrame(t => { last = t; frame(t); }); }); setInterval(() => { if (!document.hidden) load(); }, 60000);
-window.hive = { zapHere, near: () => near2.length, strike, reach, step, draw: () => gl.render(scene, cam), look, U, load, nodes: () => nodes.length };
+window.hive = { land, zapHere, near: () => near2.length, strike, reach, step, draw: () => gl.render(scene, cam), look, U, load, nodes: () => nodes.length };

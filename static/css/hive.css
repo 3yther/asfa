@@ -24,3 +24,5 @@ body.hive::before,body.hive::after{display:none!important}
 #lost{display:none;position:absolute;left:50%;top:3vh;transform:translateX(-50%);margin:0;font-size:15px;color:#ffb4a8}.lost #lost{display:block}
 @media (max-width:900px){#todo{display:none}#bar{width:88vw}#sheet{width:100%;padding:4vh 24px;background:rgba(5,8,13,.92)}#now dl{display:none}}
 @media (prefers-reduced-motion:reduce){.hive *{transition:none!important}}
+/* arriving from Ronin's expansion: only the mind is there, then the page comes up round it */
+.landing :is(nav,main,#names){opacity:0}.landed :is(nav,main,#names){opacity:1;transition:opacity .9s .35s}.landed #names{transition-delay:1.1s}
