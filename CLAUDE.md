@@ -26,7 +26,7 @@ ASFA is Amir's personal OS: one Flask app on his own Mac (`127.0.0.1:5050`, laun
 - **Writes from a page** go through `fetch`, which `_csrf.html` patches to add the token.
 - **Jobs:** the Mac sleeps. In `scheduler.py`, housekeeping runs late when it wakes; reminders are dropped after 20 minutes. One gunicorn worker, or everything runs twice.
 - **Reminders:** always through `alerts.tell()`. It shows them on the Day page and sends them on only where he has switched that on.
-- **`mind.js` in Ronin mirrors `core()` in `frontend/hive.js`.** The expansion ends on Command's exact first frame, so change both together.
+- **`mind.js` in Ronin mirrors `core()` in `frontend/hive.js`.** Both ways in, the gates and the expansion, end on Command's exact first frame, so change both together.
 - **`#nav-logout` in `nav.html`** is what Ronin turns into "Desktop". Keep the id.
 
 ## Checking a change

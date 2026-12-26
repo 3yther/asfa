@@ -5,7 +5,7 @@ import * as THREE from 'three';
 const $ = s => document.querySelector(s), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const C = h => new THREE.Color(h), ICE = C(0x8fdcf0), PAPER = C(0xf3eee2), GOLD = C(0xffc46b), RED = C(0xe5383b);
-// Ronin's expansion ends on this page's first frame, so with ?in=expand the core is already formed and waits, still, until
+// Both of Ronin's ways in end on this page's first frame, so with ?in=expand the core is already formed and waits, still, until
 // the desktop says it is on screen. Then your areas grow out of it. Ronin's web/src/mind.js mirrors core() and its shading.
 const landed = !still && new URLSearchParams(location.search).get('in') === 'expand'; let hold = landed;
 if (landed) { document.body.classList.add('landing'); history.replaceState(null, '', location.pathname); }
