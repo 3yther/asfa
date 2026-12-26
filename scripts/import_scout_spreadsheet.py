@@ -39,7 +39,11 @@ import sys
 from collections import Counter
 from datetime import datetime, time
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from dotenv import load_dotenv
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+load_dotenv(os.path.join(ROOT, ".env"))      # the same database as the app, not an empty one beside it
 
 import database as db  # noqa: E402
 
