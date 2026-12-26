@@ -206,7 +206,7 @@ final class Asfa: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
         else { let t = turn; DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in if let s = self, s.turn == t, s.wanted { s.show() } } }
     }
     private func show() {
-        wanted = false; fit(); window.alphaValue = 0
+        wanted = false; fit(); window.alphaValue = 0.01
         // Ronin's desktop never takes focus when clicked, and a background app can be refused it. Becoming an ordinary app
         // while ASFA is open settles that, and puts it in the Dock and Cmd-Tab so you can leave and come back.
         NSApp.setActivationPolicy(.regular); front(); window.makeKeyAndOrderFront(nil); window.makeFirstResponder(web)
@@ -215,7 +215,9 @@ final class Asfa: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
         web.evaluateJavaScript("document.activeElement && document.activeElement.blur(); scrollTo(0,0); 0")
         // Hidden outright, not auto-hidden: the menu bar would slide down over ASFA's own tabs the moment you reached for them.
         NSApp.presentationOptions = [.hideDock, .hideMenuBar]
-        NSAnimationContext.runAnimationGroup({ $0.duration = 0.4; window.animator().alphaValue = 1 }) { [weak self] in self?.onSettled?() }
+        // The expansion ends on the very picture Command opens with. Give the page a moment to paint it, lay it over, then let it move.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in guard let s = self, s.isOpen else { return }
+            NSAnimationContext.runAnimationGroup({ $0.duration = 0.35; s.window.animator().alphaValue = 1 }) { [weak self] in self?.web.evaluateJavaScript("window.hive && hive.land && hive.land(); 0"); self?.onSettled?() } }
     }
     // Above the menu bar while ASFA is in use, so nothing covers its tabs; an ordinary window once you switch to another app.
     private func front() { window.level = NSWindow.Level(Int(CGWindowLevelForKey(.mainMenuWindow)) + 1); NSApp.activate(ignoringOtherApps: true); NSRunningApplication.current.activate(options: [.activateAllWindows]); window.makeKey() }

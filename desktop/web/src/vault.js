@@ -186,7 +186,7 @@ export function createVault(scene, cam, send) {
     el.innerHTML = today.length ? today.map(t => `<li><span>${esc(t.replace(/\[\[([^\]|]+)(\|[^\]]+)?\]\]/g, '$1').replace(/\*\*/g, ''))}</span></li>`).join('') : '';
   }
 
-  return {
+  return { group,
     get count() { return nodes.length; },
     receive(m) {
       if (m.type === 'vault') { m.notes = m.notes.filter(o => o.f !== 'Daily' && o.f !== 'History'); const key = JSON.stringify(m.notes.map(o => [o.t, o.l.length])); if (key !== this._k) { this._k = key; build(m.notes); } setToday(m.today); if (!cur && document.body.classList.contains('leaf')) index(); }
