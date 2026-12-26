@@ -132,3 +132,30 @@ def test_a_saved_search_learns_first_then_tells_you_once(monkeypatch):
     cards.append({"ref": "C", "title": "x", "employer": "y"})
     scout_roles.run_saved_searches()
     assert len(waiting()) == 1
+
+
+def test_a_refused_telegram_token_is_not_tried_again_until_it_changes(monkeypatch):
+    calls = []
+
+    class Refused:
+        ok, status_code = False, 401
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "old")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "1")
+    monkeypatch.setattr(alerts.requests, "post", lambda *a, **k: calls.append(1) or Refused())
+    assert alerts.telegram_works()
+    alerts.send_telegram("hello")
+    alerts.send_telegram("hello")
+    assert len(calls) == 1 and not alerts.telegram_works()
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "new")
+    assert alerts.telegram_works()
+
+
+def test_a_restart_does_not_bring_back_old_or_closed_roles():
+    today, old = db.today_str(), "2026-01-05"
+    with db.get_db() as conn:
+        cur = conn.cursor()
+        for title, found, archived in (("Open now", today, None), ("Closed", today, today), ("Long ago", old, None)):
+            cur.execute("INSERT INTO scout_jobs (title, company, url, found_date, archived_at) VALUES (?, 'Restart Ltd', ?, ?, ?)",
+                        (title, f"https://example.com/{title}", found, archived))
+    db.init_scout_pipeline()
+    assert [r["job_title"] for r in db.get_scout_pipeline() if r["company"] == "Restart Ltd"] == ["Open now"]

@@ -3777,13 +3777,18 @@ def _backfill_scout_pipeline() -> int:
     applied/interview. That left the role on the board twice, the user's stage
     stranded on one copy and a fresh 'saved' duplicate on the other. Checking
     both unconditionally keeps it to one pipeline row per listing.
+
+    Only listings that are still open and were found recently. Without that,
+    every restart brought back each old role the nightly clean-up had cleared.
     """
     _ensure_scout_tables()
     inserted = 0
+    recent = (datetime.now() - timedelta(days=14)).strftime("%Y-%m-%d")
     with get_db() as conn:
         cur = conn.cursor()
-        cur.execute("SELECT title, company, location, url, source, found_date FROM scout_jobs")
-        jobs = [dict(r) for r in cur.fetchall()]
+        cur.execute("SELECT title, company, location, url, source, found_date FROM scout_jobs "
+                    "WHERE archived_at IS NULL")
+        jobs = [j for j in map(dict, cur.fetchall()) if str(j.get("found_date") or recent)[:10] >= recent]
         cur.execute("SELECT job_url, job_title, company FROM scout_pipeline")
         existing = [dict(r) for r in cur.fetchall()]
         by_url = {_norm_pipeline_key(e["job_url"])

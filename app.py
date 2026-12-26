@@ -2505,7 +2505,7 @@ def api_system_jobs():
 def api_system_channels():
     """Which ways of reaching you could work right now. Says yes or no, never a token or a path."""
     from services import alerts, obsidian_sync
-    return jsonify({"telegram": alerts.telegram_configured(), "vault": os.path.isdir(obsidian_sync.vault())})
+    return jsonify({"telegram": alerts.telegram_works(), "vault": os.path.isdir(obsidian_sync.vault())})
 
 
 # ── Notifications ──────────────────────────────────────────────────────────────

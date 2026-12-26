@@ -4,6 +4,7 @@
 notification (switched on in System), and send it to Telegram when a token is set. One channel failing never stops the
 others, or the job that called.
 """
+import hashlib
 import logging
 import os
 import smtplib
@@ -52,15 +53,27 @@ def telegram_configured() -> bool:
     return bool(os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID"))
 
 
+def _telegram_mark() -> str:
+    """Which token was refused, without keeping the token."""
+    return hashlib.sha256(os.environ.get("TELEGRAM_BOT_TOKEN", "").encode()).hexdigest()[:16]
+
+
+def telegram_works() -> bool:
+    """Set up, and not refused the last time it was used. A new token starts clean."""
+    return telegram_configured() and db.kv_get("telegram_refused") != _telegram_mark()
+
+
 def send_telegram(message: str) -> bool:
     """Send only. The address holds the token, so errors are logged by type and never with the address."""
-    if not telegram_configured():
+    if not telegram_works():
         return False
     try:
         r = requests.post(f"https://api.telegram.org/bot{os.environ['TELEGRAM_BOT_TOKEN']}/sendMessage",
                           json={"chat_id": os.environ["TELEGRAM_CHAT_ID"], "text": message[:4000]}, timeout=10)
         if not r.ok:
             logger.warning("Telegram refused the message: %s", r.status_code)
+            if r.status_code in (401, 404):     # the token is wrong or was cancelled, so stop trying it
+                db.kv_set("telegram_refused", _telegram_mark())
         return r.ok
     except requests.RequestException as e:
         logger.warning("Telegram send failed: %s", type(e).__name__)

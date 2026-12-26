@@ -281,7 +281,7 @@ def channel_states() -> list:
 
     telegram_ok = False
     try:
-        telegram_ok = bool(alerts.telegram_configured())
+        telegram_ok = bool(alerts.telegram_works())
     except Exception:
         telegram_ok = False
 
