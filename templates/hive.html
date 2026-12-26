@@ -25,10 +25,11 @@
   </section>
   <section id="todo"><h1>Next</h1><ol id="next"></ol><p id="calm" hidden>Nothing needs you right now.</p><a class="more" href="/day">Your day</a></section>
   <aside id="sheet" inert><header><h2></h2><button class="x">Close</button></header><p class="top"><b class="stat"></b><span class="lab"></span></p><ul></ul><a href="/"></a></aside>
+  <button id="mic" type="button" aria-label="Say something to log" aria-pressed="false"></button>
   <form id="bar" autocomplete="off">
+    <p id="hint" aria-hidden="true">Click to speak</p>
     <p id="say" role="status"><span></span> <button id="undo" type="button" hidden>Undo</button></p>
-    <input id="ask" aria-label="Log something or open a page" placeholder="Log anything: 500ml water, barbell bench 60kg 3x8, slept 7.5h 4/5" maxlength="200" spellcheck="false">
-    <button id="mic" type="button" aria-label="Say it instead" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15Zm6.5-3.5a6.5 6.5 0 0 1-13 0M12 18v3.5"/></svg></button>
+    <input id="ask" aria-label="Log something or open a page" placeholder="500ml water, barbell bench 60kg 3x8, slept 7.5h 4/5" maxlength="200" spellcheck="false" hidden>
   </form>
   <p id="lost" role="alert">ASFA isn’t answering. It will reconnect by itself.</p>
 </main>

@@ -25,6 +25,7 @@ Choices made without stopping to ask, and where the brief and the repository dis
 - **A reminder missed by more than 20 minutes is dropped.** "Go to bed" at breakfast helps nobody. Backups, clean-ups and scans do run late.
 - **The four evening switches became one message at 18:30**, with a part for each switch, rather than four.
 - **A saved search learns what already matches the first time it runs**, so making one doesn't send you everything at once.
+- **The brain is the microphone.** The log bar has gone from Command: click the brain and speak. The line to type on is still there but hidden. It opens with `/`, from a Next item that needs a number, and with your words in it when they weren't understood.
 - **The microphone only listens on this Mac.** In Ronin it uses Apple's on-device recogniser. In a browser it appears only if that browser can do the same. Otherwise there is no button, because the usual browser version sends your voice to Google.
 - **What you say is logged as soon as you stop**, with Undo beside it, rather than asking you to confirm.
 - **The moving starfield and interface sounds went.** They were left from the old look, needed a 600 KB download from another site, and the pages already have their own backdrop.

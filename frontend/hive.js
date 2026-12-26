@@ -163,15 +163,16 @@ function sheet() { const s = $('#sheet'); if (focus < 0) { s.inert = true; retur
   const ul = s.querySelector('ul'); ul.innerHTML = ''; h.nodes.forEach((o, k) => { const li = document.createElement('li'); if (o.fresh) li.className = 'fresh'; li.innerHTML = '<span></span><i></i>'; li.firstChild.textContent = o.t; li.lastChild.textContent = o.d; const id = nodes.findIndex(q => q.h === focus && !q.hub) + k; li.onmouseenter = () => { U.uHot.value = id; }; li.onmouseleave = () => { U.uHot.value = -1; }; ul.append(li); }); ul.scrollTop = 0; s.querySelector('a').href = h.page; s.querySelector('a').textContent = `Open ${h.name}`; }
 function size() { W = innerWidth; H0 = innerHeight; const r = Math.min(devicePixelRatio || 1, W > 2000 ? 1.25 : 1.6); gl.setPixelRatio(r); gl.setSize(W, H0, false); U.uPx.value = r * H0 / 956; cam.aspect = U.uAsp.value = W / H0; cam.fov = W / H0 > 1.2 ? 38 : 60; cam.updateProjectionMatrix(); }
 addEventListener('resize', size); size();
-canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, m: 0 }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointerdown', e => { px = e.clientX; py = e.clientY; drag = { x: e.clientX, y: e.clientY, m: 0 }; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', e => { px = e.clientX; py = e.clientY; mx = px / W * 2 - 1; my = py / H0 * 2 - 1; if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; vs = dx * .0035; spin += vs; tilt = clamp(tilt + dy * .003, -.7, .7); });
-canvas.addEventListener('pointerup', () => { const click = drag && drag.m < 6; drag = null; if (!click) return; if (hot >= 0) look(nodes[hot].h); else if (focus >= 0) look(-1); else zapHere(); });
+canvas.addEventListener('pointerup', () => { const click = drag && drag.m < 6; drag = null; if (!click) return; if (hot >= 0) return look(nodes[hot].h); under(); if (near2.length > 2) { if (!on) zapHere(); speak(); } else if (focus >= 0) look(-1); });
 canvas.addEventListener('pointerleave', () => { px = -9; });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && focus >= 0) { e.preventDefault(); look(-1); } }, true);
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (on) { e.preventDefault(); cancel(); } else if (focus >= 0 && document.activeElement !== box) { e.preventDefault(); look(-1); } }, true);
 $('#sheet .x').onclick = () => look(-1);
 
 function pick() { let b = -1, bd = 17 * 17; if (px >= 0 && !drag) nodes.forEach((o, i) => { if (focus >= 0 && o.h !== focus) return; const [x, y] = at(o.p), d = (x - px) ** 2 + (y - py) ** 2; if (d < bd) { bd = d; b = i; } });
-  if (b !== hot) { hot = b; U.uHot.value = b; canvas.style.cursor = b >= 0 ? 'pointer' : ''; const o = nodes[b]; tip.classList.toggle('on', b >= 0 && !o?.hub); if (o && !o.hub) { tip.firstElementChild.textContent = o.t; tip.lastElementChild.textContent = o.d; } }
+  if (b !== hot) { hot = b; U.uHot.value = b; const o = nodes[b]; tip.classList.toggle('on', b >= 0 && !o?.hub); if (o && !o.hub) { tip.firstElementChild.textContent = o.t; tip.lastElementChild.textContent = o.d; } }
+  const c = hot >= 0 || want ? 'pointer' : ''; if (c !== canvas.style.cursor) canvas.style.cursor = c; $('#hint').classList.toggle('on', !!want && hot < 0 && !on && can && box.hidden && !say.className);
   if (hot >= 0) { const [x, y] = at(nodes[hot].p); tip.style.transform = `translate(${Math.min(x + 16, W - 300)}px,${y - 12}px)`; } }
 
 function step(dt) {
@@ -191,33 +192,43 @@ if (landed) { let n = 0; const i = setInterval(() => { if (!hold) clearInterval(
 // ── the page around it ──
 const token = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
 const post = (u, b) => fetch(u, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token() }, body: JSON.stringify(b) }).then(r => r.json());
-const say = $('#say'), box = $('#ask'); let undo = null;
-function tell(m, ok, u) { say.className = ok ? 'on' : 'on no'; say.firstElementChild.textContent = m; undo = u || null; $('#undo').hidden = !u; }
+const say = $('#say'), box = $('#ask'); let undo = null, fade = 0;
+function hush() { clearTimeout(fade); say.className = ''; }
+function tell(m, ok, u) { clearTimeout(fade); if (!on) fade = setTimeout(() => { if (box.hidden && !say.matches(':hover,:focus-within')) hush(); }, u ? 14000 : 8000); say.className = ok ? 'on' : 'on no'; say.firstElementChild.textContent = m; undo = u || null; $('#undo').hidden = !u; }
 function fill(d) {
   const n = (k, v) => { const e = $(`[data-k=${k}]`); if (e.textContent !== v) e.textContent = v; };
   n('calories', d.today.calories.toLocaleString('en-GB')); n('protein', d.today.protein + ' g'); n('water', d.today.water + ' L'); n('steps', d.today.steps.toLocaleString('en-GB')); n('sets', String(d.today.sets));
   const ol = $('#next'); ol.innerHTML = ''; $('#calm').hidden = !!(d.next.length || d.waiting); $('.more').textContent = d.waiting ? `${d.waiting} reminder${d.waiting === 1 ? '' : 's'} waiting` : 'Your day';
-  d.next.forEach(o => { const li = document.createElement('li'), a = document.createElement(o.page ? 'a' : 'button'); a.textContent = o.t; if (o.page) a.href = o.page; else a.onclick = () => { box.value = o.fill; box.focus(); box.select(); }; if (o.hot) li.className = 'hot'; li.append(a); ol.append(li); });
+  d.next.forEach(o => { const li = document.createElement('li'), a = document.createElement(o.page ? 'a' : 'button'); a.textContent = o.t; if (o.page) a.href = o.page; else a.onclick = () => open(o.fill); if (o.hot) li.className = 'hot'; li.append(a); ol.append(li); });
 }
 let sig = '';
 async function load() { try { const r = await fetch('/api/hive', { credentials: 'include' }); if (!r.ok) throw 0; const d = await r.json(); fill(d); const s = JSON.stringify(d.areas); if (s !== sig) { const k = hubs[focus]?.key; sig = s; build(d); look(k ? hubs.findIndex(h => h.key === k) : -1); } document.body.classList.remove('lost'); } catch { document.body.classList.add('lost'); } }
-$('#bar').onsubmit = async e => { e.preventDefault(); const t = box.value.trim(); if (!t) return; box.disabled = true;
-  try { const r = await post('/api/hive/log', { text: t }); tell(r.message, r.ok, r.undo); if (r.ok) { box.value = ''; if (r.open) { location.href = r.open; return; } await load(); ripple(r.area); if (!still) { const h = hubs.findIndex(q => q.key === r.area); if (h >= 0) { reach(h, true); left = 9; wait = .25; } } } } catch { tell('That didn’t save. ASFA may be restarting; try again in a moment.', false); }
-  box.disabled = false; box.focus(); };
-/* The mic. Ronin listens with Apple's on-device recogniser and passes back what it heard; a browser is used only if it can
-   recognise speech on the device too, so your voice never leaves the Mac. Where neither is possible the button stays hidden. */
-{ const mic = $('#mic'), native = window.webkit?.messageHandlers?.asfaMic, SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, on = false;
-  const hear = (v) => { on = v; mic.setAttribute('aria-pressed', v); mic.setAttribute('aria-label', v ? 'Stop listening' : 'Say it instead'); if (v) tell('Listening…', true); };
-  const got = ({ text, final, error }) => { if (error) { hear(false); return tell(error, false); } if (text) box.value = text; if (final) { hear(false); say.className = ''; if (text) $('#bar').requestSubmit(); } };
-  window.asfaHeard = got;
-  const start = native ? () => native.postMessage('start') : () => { rec = new SR(); Object.assign(rec, { lang: 'en-GB', interimResults: true, processLocally: true });
-    rec.onresult = e => { const r = [...e.results]; got({ text: r.map(x => x[0].transcript).join(''), final: r.at(-1).isFinal }); };
-    rec.onerror = e => got({ error: e.error === 'not-allowed' ? 'The microphone is switched off for ASFA in your browser.' : e.error === 'no-speech' ? 'I didn’t hear anything.' : 'I couldn’t listen just then.' }); rec.onend = () => on && hear(false); rec.start(); };
-  const stop = () => native ? native.postMessage('stop') : rec?.stop();
-  mic.onclick = () => { if (on) return stop(); box.value = ''; hear(true); start(); };
-  if (native) mic.hidden = false; else SR?.available?.({ langs: ['en-GB'], processLocally: true }).then(s => { mic.hidden = s !== 'available'; }, () => {}); }
+function open(t) { box.hidden = false; box.value = t; box.focus(); box.select(); }
+function close() { box.hidden = true; box.value = ''; }
+async function send(t) { box.disabled = true;
+  try { const r = await post('/api/hive/log', { text: t }); tell(r.message, r.ok, r.undo); if (r.ok) { close(); if (r.open) { location.href = r.open; return; } await load(); ripple(r.area); if (!still) { const h = hubs.findIndex(q => q.key === r.area); if (h >= 0) { reach(h, true); left = 9; wait = .25; } } } } catch { tell('That didn’t save. ASFA may be restarting; try again in a moment.', false); }
+  box.disabled = false; if (say.classList.contains('no')) open(t); }   // not understood: here is what it heard, to put right
+$('#bar').onsubmit = e => { e.preventDefault(); const t = box.value.trim(); if (t) send(t); };
+box.onblur = () => { if (!box.value.trim() && !box.disabled) { close(); hush(); } };
+box.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); close(); hush(); } };
+/* Click the brain and speak. Ronin listens with Apple's on-device recogniser and passes back what it heard; a browser is used
+   only if it can recognise speech on the device too, so your voice never leaves the Mac. Where neither is possible, or when
+   what it heard made no sense, there is a line to type on instead. #mic is the same thing for the keyboard. */
+const mic = $('#mic'); let on = false, can = false;
+const native = window.webkit?.messageHandlers?.asfaMic, SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, heard = '';
+const hear = v => { on = v; $('#bar').classList.toggle('live', v); mic.setAttribute('aria-pressed', v); mic.setAttribute('aria-label', v ? 'Stop listening' : 'Say something to log'); };
+const got = ({ text, final, error }) => { if (!on) return; if (error) { hear(false); return tell(error, false); } if (text) { heard = text; tell(text, true); } if (final) { hear(false); if (heard) send(heard); else hush(); } };
+window.asfaHeard = got;
+const start = native ? () => native.postMessage('start') : () => { const me = rec = new SR(); Object.assign(me, { lang: 'en-GB', interimResults: true, processLocally: true });
+  me.onresult = e => { if (me !== rec) return; const r = [...e.results]; got({ text: r.map(x => x[0].transcript).join(''), final: r.at(-1).isFinal }); };
+  me.onerror = e => me === rec && got({ error: e.error === 'not-allowed' ? 'The microphone is switched off for ASFA in your browser.' : e.error === 'no-speech' ? 'I didn’t hear anything.' : 'I couldn’t listen just then.' }); me.onend = () => { if (me === rec && on) got({ final: true }); }; me.start(); };
+const stop = () => native ? native.postMessage('stop') : rec?.stop();
+function cancel() { hear(false); hush(); stop(); }   // off first, so whatever it had heard is let go
+function speak() { if (on) return heard ? stop() : cancel(); if (!can) { open(''); return tell('There’s no microphone here, so type it instead.', true); } close(); heard = ''; hear(true); tell('Listening…', true); start(); }
+mic.onclick = speak;
+if (native) can = true; else SR?.available?.({ langs: ['en-GB'], processLocally: true }).then(s => { can = s === 'available'; }, () => {});
 $('#undo').onclick = async () => { const u = undo; if (!u) return; const r = await post('/api/hive/undo', u).catch(() => ({})); tell(r.ok ? 'Taken back.' : 'Couldn’t take that back.', r.ok); load(); };
-addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== box) { e.preventDefault(); box.focus(); } });
+addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== box) { e.preventDefault(); open(''); } });
 function clock() { const d = new Date(); $('#hm').textContent = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); $('#day').textContent = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); setTimeout(clock, (60 - d.getSeconds()) * 1000 + 30); }
 
 mind.add(glow, ...core(), ...dials, boltMesh); clock();

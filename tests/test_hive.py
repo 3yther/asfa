@@ -136,3 +136,9 @@ def test_command_counts_the_reminders_waiting():
     assert hive.snapshot()["waiting"] == 1
     db.mark_notifications_read()
     assert hive.snapshot()["waiting"] == 0
+
+
+def test_the_brain_is_the_microphone(client):
+    """No bar at the bottom: the brain starts the mic, and the line to type on waits, hidden, until it is needed."""
+    page = client.get("/").get_data(as_text=True)
+    assert 'id="mic"' in page and re.search(r'<input id="ask"[^>]* hidden>', page)

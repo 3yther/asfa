@@ -19,7 +19,7 @@ PAGES = {"command": "/", "home": "/", "gym": "/gym", "training": "/gym", "workou
          "agents": "/agents", "system": "/system",
          "mission control": "/mission-control", "portfolio": "/portfolio", "plan": "/gym/plan",
          "day": "/day", "my day": "/day", "reminders": "/day", "goals": "/day", "money": "/day", "tracker": "/scout/roles#tracker"}
-EXAMPLES = "Try “500ml water”, “8000 steps”, “slept 7.5h 4/5”, “weight 77.2” or “barbell bench 60kg 3x8”."
+EXAMPLES = "Try “500ml water”, “8000 steps” or “barbell bench 60kg 3x8”."
 _N = r"(\d+(?:[.,]\d+)?)"
 
 
