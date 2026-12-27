@@ -6764,7 +6764,7 @@ ENTRANCE_THEMES = ("none", "cosmos", "wave")   # an old saved "samurai" reads as
 
 
 def get_entrance_theme(user_id: int = DEFAULT_USER_ID) -> str:
-    """Which home screen the logo opens: 'none' | 'cosmos' | 'wave'.
+    """Which desktop is up and where the logo leads: 'wave' | 'cosmos' | 'none'.
     Defaults to 'cosmos' on a fresh/empty DB, a NULL column, or an
     unrecognised stored value. Never raises."""
     ph = "%s" if USE_POSTGRES else "?"

@@ -14,7 +14,7 @@ ASFA is Amir's personal OS: one Flask app on his own Mac (`127.0.0.1:5050`, laun
 - `database.py`: all SQL, for Postgres and SQLite, imported as `db`. `models.py` is SQLAlchemy for Scout's apprenticeship half, over the same database.
 - `services/`: `scheduler` (what runs by itself), `alerts` (how a reminder reaches him), `crew` (the 13 agents), `hive` (Command's data), `quick_log` (the log box), `morning` (Ronin's summary), `obsidian_sync`, `insights`, and Scout's `scout*`, `apprenticeships`, `scrapers/`.
 - `templates/`, `static/`: `nav.html` is on every page. `after.css` loads last and is the design system: colours, type, spacing and motion are its variables. `pages.css` and `ui.js` are for Day, System and Scout's newer tabs.
-- `frontend/*.js` are the sources of `static/js/{hive,cosmos,wave,agents,control}.js`. After changing one: `esbuild frontend/hive.js --bundle --minify --format=iife --outfile=static/js/hive.js`.
+- `frontend/*.js` are the sources of `static/js/{hive,cosmos,agents,control}.js`. After changing one: `esbuild frontend/hive.js --bundle --minify --format=iife --outfile=static/js/hive.js`.
 - `desktop/`: a copy of Ronin. Change it in `github.com/3yther/ronin`, then `git subtree pull --prefix=desktop https://github.com/3yther/ronin.git main`.
 
 ## Things that bite
@@ -27,6 +27,7 @@ ASFA is Amir's personal OS: one Flask app on his own Mac (`127.0.0.1:5050`, laun
 - **Jobs:** the Mac sleeps. In `scheduler.py`, housekeeping runs late when it wakes; reminders are dropped after 20 minutes. One gunicorn worker, or everything runs twice.
 - **Reminders:** always through `alerts.tell()`. It shows them on the Day page and sends them on only where he has switched that on.
 - **`mind.js` in Ronin mirrors `core()` in `frontend/hive.js`.** Both ways in, the gates and the expansion, end on Command's exact first frame, so change both together.
+- **The desktop** is chosen in System and kept in `entrance_theme`: `wave` is Ronin's Great Wave, the other two are the samurai. System tells Ronin at once (`asfaDesk`, `desk:wave`), and `/api/morning` carries it too.
 - **`#nav-logout` in `nav.html`** is what Ronin turns into "Desktop". Keep the id.
 
 ## Checking a change
