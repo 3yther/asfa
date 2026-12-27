@@ -31,7 +31,7 @@ void main(){ vec2 f=vec2(gl_FragCoord.x,uR.y-gl_FragCoord.y),s=(f/uR-.5)*uV,zc=u
   float dep=smoothstep(.30,1.,p.y)*.6+.4*exp(-dot((p-vec2(.5,.3))/vec2(.4,.3),(p-vec2(.5,.3))/vec2(.4,.3))); vec2 q=p-uMs*(.004+.016*dep); q-=flow(q);
   vec3 col=ink(q); float sky=smoothstep(.10,.55,mp(q,0.)); vec3 paper=vec3(.985,.968,.905);
   if(uIn<1.){ // one block after another, rubbed down from the back by hand, and not quite in register until the last
-    float rub=nn(p*5.)*.5+nn(p*13.)*.3+nn(p*37.)*.2,swp=(p.x/A)*.55+p.y*.35; vec3 r=paper; float dry=0.; float reg=1.-smoothstep(.55,.95,uIn);
+    vec2 rw=p+.06*(vec2(nn(p*6.+1.),nn(p*6.+8.))-.5)+.018*(vec2(nn(p*25.+4.),nn(p*25.+2.))-.5); float rub=nn(rw*4.3)*.40+nn(rw*12.)*.24+nn(rw*34.)*.16+nn(rw*92.)*.11+nn(rw*vec2(260.,140.))*.09,swp=(p.x/A)*.55+p.y*.35; vec3 r=paper; float dry=0.; float reg=1.-smoothstep(.55,.95,uIn);
     for(int i=0;i<5;i++){ float fi=float(i),k=clamp((uIn*6.1-fi*1.05)/1.35,0.,1.); vec2 of=vec2(sin(fi*2.4+1.),cos(fi*1.7))*.0042*reg*step(.5,fi); vec3 x=ink(q+of); float l=dot(x,vec3(.3,.59,.11)),b=x.b-x.r,K=max(mp(q+of,1.),step(q.x,.137)*step(q.y,.31)*smoothstep(.62,.5,l)),D=smoothstep(.36,.27,l)*(1.-K),M=smoothstep(.62,.52,l)*smoothstep(.10,.18,b)*(1.-D)*(1.-K),P=smoothstep(-.03,.02,b)*(1.-D)*(1.-M)*(1.-K),W=(1.-D)*(1.-M)*(1.-P)*(1.-K); float w=i==0?K:i==1?W:i==2?P:i==3?M:D; float on=smoothstep(0.,.16,k*1.45-swp*.95-rub*.30); r=mix(r,r*x/paper,w*on); if(i==1)dry=on; }
     col=r; sky*=mix(1.,dry,uNi); }
   float L=dot(col,vec3(.3,.59,.11));
