@@ -13,6 +13,7 @@
 
 **How it moves** (`frontend/wave.js`). The ink is bent by a handful of slow swells, one for the crest, one for the claws, one for each boat
 and so on, while the grain stays put. The title, his signature and Mount Fuji are held still. It prints itself block by block the first
-time in a session and only finishes off after that. The colours follow the sun over Britain: day, dusk, and an indigo night.
+time in a session, and from the line block after that. Choosing a page runs it backwards: the colours lift off, then ink spreads from
+where you pressed until the sheet is the colour of the page. The colours follow the sun over Britain: day, dusk, and an indigo night.
 
 `window.wave` is there for checking it: `wave.light(-20)` is night, `wave.light(2)` is dusk, `wave.light(30)` is day.
